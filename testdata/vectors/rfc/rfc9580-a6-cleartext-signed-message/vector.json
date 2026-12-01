@@ -1,0 +1,18 @@
+{
+  "id": "rfc9580-a6-cleartext-signed-message",
+  "source": "RFC 9580 Appendix A.6",
+  "description": "Sample cleartext signed message with dash-escaping",
+  "kind": "structure",
+  "inputs": {
+    "cleartext": "-----BEGIN PGP SIGNED MESSAGE-----\n\nWhat we need from the grocery store:\n\n- - tofu\n- - vegetables\n- - noodles\n\n-----BEGIN PGP SIGNATURE-----\n\nwpgGARsKAAAAKQWCY5ijYyIhBssYbE8GCaaX5NUt+mxyKwwfHifBilZwj2Ul7Ce6\n2azJAAAAAGk2IHZJX1AhiJD39eLuPBgiUU9wUA9VHYblySHkBONKU/usJ9BvuAqo\n/FvLFuGWMbKAdA+epq7V4HOtAPlBWmU8QOd6aud+aSunHQaaEJ+iTFjP2OMW0KBr\nNK2ay45cX1IVAQ==\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "text": "What we need from the grocery store:\n\n- tofu\n- vegetables\n- noodles\n",
+    "packets": [
+      {
+        "tag": 2,
+        "version": 6
+      }
+    ]
+  }
+}

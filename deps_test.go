@@ -43,6 +43,7 @@ func TestNoDependencies(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+
 			t.Parallel()
 
 			if err := tc.check(t.Context()); err != nil {

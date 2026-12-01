@@ -1,0 +1,26 @@
+{
+  "id": "rfc9580-a1-v4-ed25519legacy-key",
+  "source": "RFC 9580 Appendix A.1",
+  "description": "Sample v4 Ed25519Legacy public key packet. The RFC's hex dump frames it with a legacy header (98 33) and its armored form with an OpenPGP format header (C6 33); both must parse to the same packet",
+  "kind": "structure",
+  "inputs": {
+    "armored": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEU/NfCxYJKwYBBAHaRw8BAQdAPwmJlL3ZFu1AUxl5NOSofIBzOhKA1i+AEJku\nQ+47JAY=\n-----END PGP PUBLIC KEY BLOCK-----\n",
+    "binary_hex": "98330453f35f0b16092b06010401da470f010107403f098994bdd916ed4053197934e4a87c80733a1280d62f8010992e43ee3b2406"
+  },
+  "expected": {
+    "packets": [
+      {
+        "tag": 6,
+        "format": "openpgp",
+        "body_length": 51,
+        "version": 4,
+        "created": 1408458507,
+        "algorithm": 22,
+        "fingerprint": "C959BDBAFA32A2F89A153B678CFDE12197965A9A",
+        "key_id": "8CFDE12197965A9A",
+        "curve_oid": "2B06010401DA470F01",
+        "point": "403F098994BDD916ED4053197934E4A87C80733A1280D62F8010992E43EE3B2406"
+      }
+    ]
+  }
+}

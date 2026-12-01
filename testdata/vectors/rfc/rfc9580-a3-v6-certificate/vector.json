@@ -1,0 +1,37 @@
+{
+  "id": "rfc9580-a3-v6-certificate",
+  "source": "RFC 9580 Appendix A.3",
+  "description": "Sample v6 certificate: Ed25519 primary, direct key signature, X25519 subkey, binding",
+  "kind": "structure",
+  "inputs": {
+    "armored": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxioGY4d/4xsAAAAg+U2nu0jWCmHlZ3BqZYfQMxmZu52JGggkLq2EVD34laPCsQYf\nGwoAAABCBYJjh3/jAwsJBwUVCg4IDAIWAAKbAwIeCSIhBssYbE8GCaaX5NUt+mxy\nKwwfHifBilZwj2Ul7Ce62azJBScJAgcCAAAAAK0oIBA+LX0ifsDm185Ecds2v8lw\ngyU2kCcUmKfvBXbAf6rhRYWzuQOwEn7E/aLwIwRaLsdry0+VcallHhSu4RN6HWaE\nQsiPlR4zxP/TP7mhfVEe7XWPxtnMUMtf15OyA51YBM4qBmOHf+MZAAAAIIaTJINn\n+eUBXbki+PSAld2nhJh/LVmFsS+60WyvXkQ1wpsGGBsKAAAALAWCY4d/4wKbDCIh\nBssYbE8GCaaX5NUt+mxyKwwfHifBilZwj2Ul7Ce62azJAAAAAAQBIKbpGG2dWTX8\nj+VjFM21J0hqWlEg+bdiojWnKfA5AQpWUWtnNwDEM0g12vYxoWM8Y81W+bHBw805\nI8kWVkXU6vFOi+HWvv/ira7ofJu16NnoUkhclkUrk0mXubZvyl4GBg==\n-----END PGP PUBLIC KEY BLOCK-----\n"
+  },
+  "expected": {
+    "packets": [
+      {
+        "tag": 6,
+        "version": 6,
+        "algorithm": 27,
+        "fingerprint": "CB186C4F0609A697E4D52DFA6C722B0C1F1E27C18A56708F6525EC27BAD9ACC9",
+        "key_id": "CB186C4F0609A697"
+      },
+      {
+        "tag": 2,
+        "version": 6,
+        "signature_type": 31
+      },
+      {
+        "tag": 14,
+        "version": 6,
+        "algorithm": 25,
+        "fingerprint": "12C83F1E706F6308FE151A417743A1F033790E93E9978488D1DB378DA9930885",
+        "key_id": "12C83F1E706F6308"
+      },
+      {
+        "tag": 2,
+        "version": 6,
+        "signature_type": 24
+      }
+    ]
+  }
+}

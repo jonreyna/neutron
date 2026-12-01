@@ -31,7 +31,10 @@
 # - run.build-tags includes oracle and live_proton so gated tests are linted.
 #
 # Loosened on purpose: godot capital (rule 3 lowercase names), unused
-# parameters-are-used, wrapcheck report-internal-errors; reasons inline.
+# parameters-are-used, wrapcheck report-internal-errors, goconst
+# find-duplicates, errcheck's never-failing Buffer and Builder writes,
+# revive identical-switch-branches, usestdlibvars crypto-hash and
+# tls-signature-scheme, complexity of enum String methods; reasons inline.
 # Thresholds start strict (cyclop and gocyclo 10, gocognit 12, nestif 4,
 # funlen 60/40); loosen one only after a refactor, and record it here.
 version: "2"
@@ -92,7 +95,7 @@ linters:
               desc: no unsafe code in a crypto tool
         non-test:
           list-mode: lax
-          files: ["!$test"]
+          files: ["!$test", "!**/internal/pgp/sqtest/*.go"] # sqtest runs the sq oracle for tests only
           deny:
             - pkg: os/exec
               desc: the tool never runs other programs; only tests may (oracles)
@@ -108,6 +111,15 @@ linters:
       check-blank: true
       disable-default-exclusions: true
       verbose: true
+      exclude-functions: # documented to always return a nil error
+        - (*bytes.Buffer).Write
+        - (*bytes.Buffer).WriteByte
+        - (*bytes.Buffer).WriteRune
+        - (*bytes.Buffer).WriteString
+        - (*strings.Builder).Write
+        - (*strings.Builder).WriteByte
+        - (*strings.Builder).WriteRune
+        - (*strings.Builder).WriteString
     errorlint:
       errorf: true
       errorf-multi: true
@@ -151,7 +163,7 @@ linters:
       min-len: 2
       min-occurrences: 2
       numbers: true
-      find-duplicates: true
+      find-duplicates: false # flags wire IDs from unrelated registries that share a value (Twofish = 10 = SHA2-512)
       eval-const-expressions: true
     gocritic:
       enable-all: true
@@ -195,6 +207,8 @@ linters:
       check-escaping-errors: true
     interfacebloat:
       max: 3 # house rule 7
+    ireturn:
+      allow: [anon, error, empty, stdlib, generic] # a type parameter is concrete at every call
     iface:
       enable: [identical, unused, opaque, unexported]
     iotamixing:
@@ -257,6 +271,10 @@ linters:
           disabled: true # lll
         - name: unhandled-error
           disabled: true # errcheck, which understands check-blank and exclusions
+        # Conflicts with exhaustive, which lists every enum member even when
+        # it does what the default case does.
+        - name: identical-switch-branches
+          disabled: true
         # Whitespace checks; whitespace is Jon's, not the tools' (rule 9).
         - name: comment-spacings
           disabled: true
@@ -310,10 +328,10 @@ linters:
       time-weekday: true
       time-month: true
       time-layout: true
-      crypto-hash: true
+      crypto-hash: false # flags RFC 9580 registry names ("MD5") that happen to match Go's crypto.Hash names
       default-rpc-path: true
       sql-isolation-level: true
-      tls-signature-scheme: true
+      tls-signature-scheme: false # flags the RFC 9580 algorithm name "Ed25519" as a TLS constant
       constant-kind: true
     usetesting:
       os-create-temp: true
@@ -337,6 +355,12 @@ linters:
       - path: _test\.go
         linters: [gosec]
         text: "G304|G703"
+      # Godoc examples print to stdout and panic on errors, the idiomatic form.
+      - path: example_test\.go
+        linters: [forbidigo, errcheck]
+      # An enum's String method has one case per value by design.
+      - source: '^func \(\w+ \w+\) String\(\) string \{$'
+        linters: [cyclop, gocyclo, funlen]
       # main is the one place allowed to exit.
       - path: ^cmd/proton/main\.go$
         linters: [forbidigo]

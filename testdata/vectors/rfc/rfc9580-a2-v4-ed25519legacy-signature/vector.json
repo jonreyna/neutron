@@ -1,0 +1,30 @@
+{
+  "id": "rfc9580-a2-v4-ed25519legacy-signature",
+  "source": "RFC 9580 Appendix A.2",
+  "description": "Sample v4 Ed25519Legacy signature packet, framed with a legacy header",
+  "kind": "structure",
+  "inputs": {
+    "armored": "-----BEGIN PGP SIGNATURE-----\n\niF4EABYIAAYFAlX5X5UACgkQjP3hIZeWWpr2IgD/VvkMypjiECY3vZg/2xbBMd/S\nftgr9N3lYG4NdWrtM2YBANCcT6EVJ/A44PV/IgHYLy6iyQMyZfps60iehUuuYbQE\n-----END PGP SIGNATURE-----\n",
+    "binary_hex": "885e040016080006050255f95f95000a09108cfde12197965a9af62200ff56f90cca98e2102637bd983fdb16c131dfd27ed82bf4dde5606e0d756aed33660100d09c4fa11527f038e0f57f2201d82f2ea2c9033265fa6ceb489e854bae61b404"
+  },
+  "expected": {
+    "packets": [
+      {
+        "tag": 2,
+        "format": "legacy",
+        "body_length": 94,
+        "version": 4,
+        "signature_type": 0,
+        "algorithm": 22,
+        "hash": 8,
+        "hash_prefix": "F622",
+        "creation_time_subpacket": 1442406293,
+        "issuer_key_id": "8CFDE12197965A9A",
+        "mpis": [
+          "56F90CCA98E2102637BD983FDB16C131DFD27ED82BF4DDE5606E0D756AED3366",
+          "D09C4FA11527F038E0F57F2201D82F2EA2C9033265FA6CEB489E854BAE61B404"
+        ]
+      }
+    ]
+  }
+}

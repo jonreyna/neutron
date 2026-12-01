@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-armor-checksum-text",
+  "source": "gpg (GnuPG) 2.4.9, gpg --enarmor",
+  "description": "A short text line, armored with a CRC24 line by GnuPG",
+  "kind": "armor",
+  "inputs": {
+    "armored": "-----BEGIN PGP ARMORED FILE-----\nComment: Use \"gpg --dearmor\" for unpacking\n\nT3BlblBHUCBhcm1vciBjaGVja3N1bSB2ZWN0b3IK\n=+kFH\n-----END PGP ARMORED FILE-----\n"
+  },
+  "expected": {
+    "type": "PGP ARMORED FILE",
+    "data_hex": "4F70656E5047502061726D6F7220636865636B73756D20766563746F720A",
+    "checksum": true
+  }
+}

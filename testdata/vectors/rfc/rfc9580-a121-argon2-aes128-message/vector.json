@@ -1,0 +1,20 @@
+{
+  "id": "rfc9580-a121-argon2-aes128-message",
+  "source": "RFC 9580 Appendix A.12.1",
+  "description": "Sample v4 SKESK with Argon2 and v1 SEIPD (AES-128)",
+  "kind": "structure",
+  "inputs": {
+    "armored": "-----BEGIN PGP MESSAGE-----\nComment: Encrypted using AES with 128-bit key\nComment: Session key: 01FE16BBACFD1E7B78EF3B865187374F\n\nwycEBwScUvg8J/leUNU1RA7N/zE2AQQVnlL8rSLPP5VlQsunlO+ECxHSPgGYGKY+\nYJz4u6F+DDlDBOr5NRQXt/KJIf4m4mOlKyC/uqLbpnLJZMnTq3o79GxBTdIdOzhH\nXfA3pqV4mTzF\n-----END PGP MESSAGE-----\n"
+  },
+  "expected": {
+    "packets": [
+      {
+        "tag": 3
+      },
+      {
+        "tag": 18,
+        "version": 1
+      }
+    ]
+  }
+}

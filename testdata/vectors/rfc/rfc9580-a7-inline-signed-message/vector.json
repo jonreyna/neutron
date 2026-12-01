@@ -1,0 +1,25 @@
+{
+  "id": "rfc9580-a7-inline-signed-message",
+  "source": "RFC 9580 Appendix A.7",
+  "description": "Sample inline-signed message: the A.6 text and signature",
+  "kind": "structure",
+  "inputs": {
+    "armored": "-----BEGIN PGP MESSAGE-----\n\nxEYGAQobIHZJX1AhiJD39eLuPBgiUU9wUA9VHYblySHkBONKU/usyxhsTwYJppfk\n1S36bHIrDB8eJ8GKVnCPZSXsJ7rZrMkBy0p1AAAAAABXaGF0IHdlIG5lZWQgZnJv\nbSB0aGUgZ3JvY2VyeSBzdG9yZToKCi0gdG9mdQotIHZlZ2V0YWJsZXMKLSBub29k\nbGVzCsKYBgEbCgAAACkFgmOYo2MiIQbLGGxPBgmml+TVLfpscisMHx4nwYpWcI9l\nJewnutmsyQAAAABpNiB2SV9QIYiQ9/Xi7jwYIlFPcFAPVR2G5ckh5ATjSlP7rCfQ\nb7gKqPxbyxbhljGygHQPnqau1eBzrQD5QVplPEDnemrnfmkrpx0GmhCfokxYz9jj\nFtCgazStmsuOXF9SFQE=\n-----END PGP MESSAGE-----\n"
+  },
+  "expected": {
+    "packets": [
+      {
+        "tag": 4,
+        "version": 6
+      },
+      {
+        "tag": 11,
+        "literal_data": "What we need from the grocery store:\n\n- tofu\n- vegetables\n- noodles\n"
+      },
+      {
+        "tag": 2,
+        "version": 6
+      }
+    ]
+  }
+}
