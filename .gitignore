@@ -1,0 +1,11 @@
+# Build output. Build with -o into build/ (go build -o build/bin/proton ./cmd/proton).
+/build/
+
+# The binaries a stray `go build` would write in place.
+/proton
+/cmd/proton/proton
+
+# Test and profiling output.
+*.test
+*.out
+*.prof

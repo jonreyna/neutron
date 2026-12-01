@@ -1,0 +1,359 @@
+# Linter review: golangci-lint v2.15.0 on 2026-12-01 (first review; step F1).
+#
+# Version: v2.15.0 (2026-10-16) is the newest release and more than two weeks
+# old. It is pinned in .githooks/pre-commit, nowhere else.
+#
+# Read: `golangci-lint help linters` and that tag's .golangci.reference.yml,
+# every linter and setting. Started from the go-best-practices reference config.
+# Every linter is on (default: all) except the short disable list below, each
+# with its reason. Every enabled linter is set to its strictest option.
+#
+# Project-specific (crypto, zero dependencies; plan part 05 §7):
+# - depguard allows only the standard library and this module, denies
+#   math/rand, log, the broken ciphers and hashes, and os/exec outside tests
+#   (the tool never runs other programs). With TestNoDependencies this
+#   enforces the zero-dependency rule.
+# - forbidigo bans the deprecated cipher.NewCFB* (internal/pgp/cfb replaces
+#   them), fmt.Print*/print/println everywhere (write to an io.Writer; cmd uses
+#   fmt.Fprint*), os.Exit outside cmd/proton/main.go, and panic (code on the
+#   input path returns errors; an invariant panic needs a nolint saying why).
+#   The plan bans fmt.Print* and log only outside cmd/; banning them everywhere
+#   is stricter and costs nothing.
+# - gosec runs every rule in audit mode. SHA-1 and CFB, which OpenPGP and
+#   Proton require, are suppressed only at the exact line, naming the spec.
+# - gochecknoglobals: constant tables (Blowfish S-boxes, CRC24) get a
+#   path-scoped exclusion in the file named for them when they arrive.
+# - exhaustive: a default case never counts, and switches need one anyway, so
+#   an unknown wire value can't fall through.
+# - interfacebloat max 3 (house rule 7).
+# - tagliatelle: our own files use snake_case JSON. Proton's API uses Go-style
+#   PascalCase (LinkID, ParentLinkID), so internal/drive/api has an override.
+# - run.build-tags includes oracle and live_proton so gated tests are linted.
+#
+# Loosened on purpose: godot capital (rule 3 lowercase names), unused
+# parameters-are-used, wrapcheck report-internal-errors; reasons inline.
+# Thresholds start strict (cyclop and gocyclo 10, gocognit 12, nestif 4,
+# funlen 60/40); loosen one only after a refactor, and record it here.
+version: "2"
+
+run:
+  tests: true
+  build-tags: [oracle, live_proton]
+
+linters:
+  default: all
+  disable:
+    - errname         # wants xxxError; house rule 10 puts the type first (errorExit)
+    - exhaustruct     # deprecated name of exhaustruct_v5
+    - exhaustruct_v5  # demands every field in every literal, fighting useful zero values
+    - gomodguard      # deprecated since v2.12; gomodguard_v2 is enabled
+    - noinlineerr     # forbids `if err := f(); err != nil`, which is idiomatic Go
+    - nlreturn        # whitespace check; whitespace is Jon's, not the tools' (rule 9)
+    - testpackage     # white-box tests of unexported code are valuable; examples use _test packages anyway
+    - varnamelen      # flags idiomatic short names (i, r, w, tc)
+    - whitespace      # flags the blank line after a signature that rule 13 requires
+    - wsl             # deprecated name of wsl_v5
+    - wsl_v5          # whitespace check; whitespace is Jon's, not the tools' (rule 9)
+
+  settings:
+    bodyclose:
+      check-consumption: true
+    copyloopvar:
+      check-alias: true
+    cyclop:
+      max-complexity: 10
+      package-average: 5.0
+    decorder:
+      disable-dec-order-check: false
+      disable-init-func-first-check: false
+      disable-dec-num-check: true # one var per sentinel error reads better than a var block, and godoclint wants each documented
+    depguard:
+      rules:
+        all:
+          list-mode: strict
+          files: [$all]
+          allow:
+            - $gostd
+            - github.com/jonreyna/proton
+          deny:
+            - pkg: math/rand
+              desc: randomness comes only from crypto/rand
+            - pkg: log$
+              desc: use log/slog
+            - pkg: crypto/md5
+              desc: broken hash; not used by OpenPGP v4 or Proton
+            - pkg: crypto/des
+              desc: 3DES is out of the OpenPGP scope (pgp.ErrUnsupported)
+            - pkg: crypto/rc4
+              desc: broken cipher
+            - pkg: crypto/dsa
+              desc: DSA keys are out of the OpenPGP scope (pgp.ErrUnsupported)
+            - pkg: unsafe
+              desc: no unsafe code in a crypto tool
+        non-test:
+          list-mode: lax
+          files: ["!$test"]
+          deny:
+            - pkg: os/exec
+              desc: the tool never runs other programs; only tests may (oracles)
+    dogsled:
+      max-blank-identifiers: 1
+    dupl:
+      threshold: 100
+    embeddedstructfieldcheck:
+      empty-line: false # whitespace check; whitespace is Jon's (rule 9)
+      forbid-mutex: true
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+      disable-default-exclusions: true
+      verbose: true
+    errorlint:
+      errorf: true
+      errorf-multi: true
+      asserts: true
+      comparison: true
+    exhaustive:
+      check: [switch, mapliteral, typeswitch]
+      default-signifies-exhaustive: false
+      default-case-required: true
+    fatcontext:
+      check-struct-pointers: true
+    forbidigo:
+      analyze-types: true
+      exclude-godoc-examples: false
+      forbid:
+        - pattern: ^print(ln)?$
+          msg: write to an io.Writer
+        - pattern: ^fmt\.Print(f|ln)?$
+          msg: write to an io.Writer with fmt.Fprint*
+        - pattern: ^cipher\.NewCFB(En|De)crypter$
+          pkg: ^crypto/cipher$
+          msg: deprecated; use internal/pgp/cfb
+        - pattern: ^os\.Exit$
+          msg: only cmd/proton/main.go exits; return an error
+        - pattern: ^panic$
+          msg: return an error; an invariant panic needs a nolint saying why
+    funcorder:
+      constructor: true
+      struct-method: true
+      alphabetical: false # methods are ordered for the reader, not the alphabet
+    funlen:
+      lines: 60
+      statements: 40
+      ignore-comments: true
+    gochecksumtype:
+      default-signifies-exhaustive: false
+      include-shared-interfaces: true
+    gocognit:
+      min-complexity: 12
+    goconst:
+      min-len: 2
+      min-occurrences: 2
+      numbers: true
+      find-duplicates: true
+      eval-const-expressions: true
+    gocritic:
+      enable-all: true
+      disabled-checks:
+        - commentFormatting # whitespace check (space after //); whitespace is Jon's (rule 9)
+        - unnamedResult     # contradicts nonamedreturns; named results are the bigger hazard
+        - whyNoLint         # duplicates nolintlint's require-explanation
+    gocyclo:
+      min-complexity: 10
+    godoclint:
+      default: all
+      options:
+        max-len:
+          length: 77
+        require-doc:
+          ignore-exported: false
+          ignore-unexported: false
+        start-with-name:
+          include-unexported: true
+    godot:
+      scope: all
+      capital: false # an unexported identifier's doc starts with its lowercase name (rule 3)
+      period: true
+    gomoddirectives:
+      exclude-forbidden: true
+      ignore-forbidden: true
+      tool-forbidden: true
+      go-debug-forbidden: true
+      toolchain-pattern: 'go1\.\d+\.\d+$'
+      check-module-path: true
+    gosec:
+      config:
+        audit: true
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # orders fields for memory, not for readers
+    inamedparam:
+      skip-single-param: false
+    ineffassign:
+      check-escaping-errors: true
+    interfacebloat:
+      max: 3 # house rule 7
+    iface:
+      enable: [identical, unused, opaque, unexported]
+    iotamixing:
+      report-individual: true
+    lll:
+      line-length: 120
+      tab-width: 4
+    maintidx:
+      under: 25
+    misspell:
+      locale: US
+    nakedret:
+      max-func-lines: 0
+    nestif:
+      min-complexity: 4
+    nilnil:
+      only-two: false
+      detect-opposite: true
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    nonamedreturns:
+      report-error-in-defer: true
+    paralleltest:
+      ignore-missing: false
+      ignore-missing-subtests: false
+      check-cleanup: true
+    perfsprint:
+      err-error: true
+      loop-other-ops: true
+    prealloc:
+      simple: true
+      range-loops: true
+      for-loops: true
+    predeclared:
+      qualified-name: true
+    reassign:
+      patterns: [".*"]
+    recvcheck:
+      disable-builtin: false
+    revive:
+      enable-all-rules: true
+      rules:
+        - name: exported
+          arguments: [check-private-receivers, say-repetitive-instead-of-stutters, check-public-interface]
+        - name: filename-format
+          arguments: ['^[a-z][a-z0-9_]*\.go$'] # snake_case files named after their type (rule 1)
+        # Duplicates of other linters.
+        - name: add-constant
+          disabled: true # mnd
+        - name: cognitive-complexity
+          disabled: true # gocognit
+        - name: cyclomatic
+          disabled: true # cyclop and gocyclo
+        - name: function-length
+          disabled: true # funlen
+        - name: imports-blocklist
+          disabled: true # depguard
+        - name: line-length-limit
+          disabled: true # lll
+        - name: unhandled-error
+          disabled: true # errcheck, which understands check-blank and exclusions
+        # Whitespace checks; whitespace is Jon's, not the tools' (rule 9).
+        - name: comment-spacings
+          disabled: true
+        - name: empty-lines
+          disabled: true
+        # Need project arguments that don't apply.
+        - name: banned-characters
+          disabled: true # no characters to ban; bidichk covers Trojan Source
+        - name: file-header
+          disabled: true # files carry no license header
+    sloglint:
+      no-global: all
+      context: all
+      static-msg: true
+      msg-style: lowercased
+      attr-only: true
+      no-raw-keys: true
+      args-on-sep-lines: true
+      key-naming-case: snake
+      forbidden-keys: [time, level, msg, source]
+    staticcheck:
+      checks: [all]
+    tagalign:
+      align: false # whitespace check (column alignment); whitespace is Jon's (rule 9)
+      sort: true
+      order: [json]
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+        overrides:
+          - pkg: internal/drive/api
+            rules:
+              json: goPascal # Proton's wire format (LinkID, ParentLinkID)
+    unconvert:
+      fast-math: true
+      safe: true
+    unparam:
+      check-exported: true
+    unused:
+      field-writes-are-uses: false
+      post-statements-are-reads: false
+      exported-fields-are-used: false
+      parameters-are-used: true # false flags blank (_) params and func-type param names; unparam and revive unused-parameter cover real ones
+      local-variables-are-used: false
+      generated-is-used: false
+    usestdlibvars:
+      http-method: true
+      http-status-code: true
+      time-date-month: true
+      time-weekday: true
+      time-month: true
+      time-layout: true
+      crypto-hash: true
+      default-rpc-path: true
+      sql-isolation-level: true
+      tls-signature-scheme: true
+      constant-kind: true
+    usetesting:
+      os-create-temp: true
+      os-mkdir-temp: true
+      os-setenv: true
+      os-temp-dir: true
+      os-chdir: true
+      context-background: true
+      context-todo: true
+    wrapcheck:
+      report-internal-errors: false # true demands a wrap at every same-package call, repeating context; errors are wrapped where they cross a package
+
+  exclusions:
+    generated: strict
+    rules:
+      # Table-driven tests are long by design, repeat literals across cases on
+      # purpose, and their per-case closures inflate complexity counts.
+      - path: _test\.go
+        linters: [funlen, dupl, lll, goconst, cyclop, gocognit, maintidx]
+      # Tests read files under t.TempDir() and testdata by design.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G304|G703"
+      # main is the one place allowed to exit.
+      - path: ^cmd/proton/main\.go$
+        linters: [forbidigo]
+        text: os\.Exit
+
+formatters:
+  # Only gofmt and goimports. Never gofumpt, golines or gci: they impose their
+  # own whitespace style (rule 9).
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes: [github.com/jonreyna/proton]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
