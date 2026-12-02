@@ -204,3 +204,36 @@ jobs:
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       - name: Run shellcheck on the hook
         run: shellcheck .githooks/pre-commit
+
+  ci-gate:
+    name: All CI checks
+    if: always()
+    needs: [check, test, build, oracle, fuzz, vulncheck, workflows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify every CI job succeeded
+        env:
+          CHECK: ${{ needs.check.result }}
+          TEST: ${{ needs.test.result }}
+          BUILD: ${{ needs.build.result }}
+          ORACLE: ${{ needs.oracle.result }}
+          FUZZ: ${{ needs.fuzz.result }}
+          VULNCHECK: ${{ needs.vulncheck.result }}
+          WORKFLOWS: ${{ needs.workflows.result }}
+        run: |
+          for pair in \
+            "check=$CHECK" \
+            "test=$TEST" \
+            "build=$BUILD" \
+            "oracle=$ORACLE" \
+            "fuzz=$FUZZ" \
+            "vulncheck=$VULNCHECK" \
+            "workflows=$WORKFLOWS"; do
+            name="${pair%%=*}"
+            result="${pair#*=}"
+            if [[ "$result" != "success" ]]; then
+              echo "CI job ${name} did not succeed (result: ${result})" >&2
+              exit 1
+            fi
+          done
+          echo "All CI jobs succeeded."

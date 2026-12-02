@@ -1,5 +1,8 @@
 # neutron
 
+[![CI](https://github.com/jonreyna/neutron/actions/workflows/ci.yml/badge.svg)](https://github.com/jonreyna/neutron/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/jonreyna/neutron/actions/workflows/codeql.yml/badge.svg)](https://github.com/jonreyna/neutron/actions/workflows/codeql.yml)
+
 A personal, unofficial Proton Drive client for Linux: fast backup, one-way
 sync, watch mode, and restore of a home directory. It's written in Go with the
 standard library only. `go.mod` has no `require` lines and there is no `go.sum`.
@@ -54,9 +57,13 @@ Every change reaches `main` through a pull request. CI
 | Fuzz, one job per target | 45 seconds per target on pull requests, 10 minutes on the weekly run; a failing input is kept as an artifact |
 | Vulnerability check | `govulncheck`, which also flags known bugs in the pinned Go toolchain |
 | Workflow and script lint | `actionlint` and `shellcheck` |
+| CodeQL (`.github/workflows/codeql.yml`) | Static security analysis for Go and GitHub Actions (`security-extended`) |
 
-Actions are pinned to commit SHAs, and Dependabot proposes updates to them.
-The `live_proton` tests need the throwaway account, so they don't run in CI.
+Branch protection on `main` requires pull requests, up-to-date branches, linear
+history, `All CI checks`, and both CodeQL jobs before merging (including for
+admins). Actions are pinned to commit SHAs, and Dependabot proposes updates to
+them. The `live_proton` tests need the throwaway account, so they don't run in
+CI.
 
 ## The dependency rule
 
