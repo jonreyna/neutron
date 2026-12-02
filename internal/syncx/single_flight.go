@@ -79,6 +79,8 @@ func (sf *SingleFlight[K, V]) acquire(key K) (*flightCall[V], bool) {
 	}
 
 	if existing, ok := sf.calls[key]; ok {
+		existing.dups++
+
 		return existing, false
 	}
 
