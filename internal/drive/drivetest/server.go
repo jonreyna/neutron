@@ -56,6 +56,9 @@ type Server struct {
 	requests []RequestLog
 	// auth holds optional SRP account and session state.
 	auth *authState
+	// rootShare holds optional encrypted root ShareInfo populated by
+	// ConfigureAccount.
+	rootShare *api.ShareInfo
 }
 
 const (

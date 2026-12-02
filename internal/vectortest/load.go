@@ -13,6 +13,20 @@ func Load(tb testing.TB, kind string) []Vector {
 
 	tb.Helper()
 
+	vectors := LoadOptional(tb, kind)
+	if len(vectors) == 0 {
+		tb.Fatalf("found no vectors of kind %q", kind)
+	}
+
+	return vectors
+}
+
+// LoadOptional returns every vector of the given kind, sorted by path, or
+// nil when none of that kind exist yet.
+func LoadOptional(tb testing.TB, kind string) []Vector {
+
+	tb.Helper()
+
 	dir := vectorsDir(tb)
 
 	paths, err := filepath.Glob(filepath.Join(dir, "*", "*", "vector.json"))
@@ -37,10 +51,6 @@ func Load(tb testing.TB, kind string) []Vector {
 		if v.Kind == kind {
 			vectors = append(vectors, v)
 		}
-	}
-
-	if len(vectors) == 0 {
-		tb.Fatalf("found no vectors of kind %q", kind)
 	}
 
 	return vectors
