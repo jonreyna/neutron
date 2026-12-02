@@ -13,17 +13,22 @@ func (s *Server) handleMyFiles(w http.ResponseWriter) {
 
 	s.mu.Lock()
 	root := s.nodes[s.rootLinkID]
+	share := api.ShareInfo{
+		ShareID:      s.shareID,
+		CreatorEmail: "test@proton.me",
+		AddressID:    "addr-1",
+	}
+	if s.rootShare != nil {
+		share = *s.rootShare
+	}
+
 	resp := api.MyFilesResponse{
 		Volume: api.VolumeSummary{
 			VolumeID:  s.volumeID,
 			UsedSpace: s.usedSpace,
 		},
-		Share: api.ShareInfo{
-			ShareID:      s.shareID,
-			CreatorEmail: "test@proton.me",
-			AddressID:    "addr-1",
-		},
-		Link: linkDetailsOf(root),
+		Share: share,
+		Link:  linkDetailsOf(root),
 	}
 	s.mu.Unlock()
 

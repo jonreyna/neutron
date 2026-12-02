@@ -27,6 +27,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	switch name := args[0]; name {
 	case "help", "-h", "-help", "--help":
 		return writeUsage(stdout)
+	case "debug":
+		return runDebug(args[1:], stdout, stderr)
 	case "login", "probe", "sync", "watch", "status", "restore", "verify", "repair", "manifest":
 		return fmt.Errorf("%s: %w", name, errNotImplemented)
 	default:

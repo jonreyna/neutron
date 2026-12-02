@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jonreyna/neutron/internal/drive/api"
+	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
 	"github.com/jonreyna/neutron/internal/pgp"
 	"github.com/jonreyna/neutron/internal/pgp/armor"
 	"github.com/jonreyna/neutron/internal/pgp/packet"
@@ -63,19 +64,117 @@ const (
 )
 
 // ConfigureAccount installs or replaces the fake Proton SRP account and
-// throwaway OpenPGP user/address keys served by s.
+// throwaway OpenPGP user/address keys served by s, and populates the root
+// share and root folder with real encrypted keys so MyFiles decrypts
+// end-to-end.
 func (s *Server) ConfigureAccount(cfg *AccountConfig) error {
 
-	state, err := newAuthState(cfg, s.maxSpace)
+	state, addrKey, err := newAuthState(cfg, s.maxSpace)
+	if err != nil {
+		return err
+	}
+
+	rootFixture, err := buildRootDriveCrypto(s.shareID, s.rootLinkID, state.username, addrKey)
 	if err != nil {
 		return err
 	}
 
 	s.mu.Lock()
 	s.auth = state
+	s.rootShare = &rootFixture.share
+	if root := s.nodes[s.rootLinkID]; root != nil {
+		rootFixture.link.CreateTime = root.link.CreateTime
+		rootFixture.link.ModifyTime = root.link.ModifyTime
+		root.link = rootFixture.link
+		root.folder = &rootFixture.folder
+	}
+
 	s.mu.Unlock()
 
 	return nil
+}
+
+// buildRootDriveCrypto creates real encrypted root share and root folder
+// keys under addrKey so MyFiles and path resolution work offline.
+func buildRootDriveCrypto(
+	shareID string,
+	rootLinkID string,
+	email string,
+	addrKey *pgp.Key,
+) (rootDriveFixture, error) {
+
+	model := cryptomodel.New(nil)
+	shareNode, err := model.GenerateNodeKey(&cryptomodel.NodeKeyParams{
+		ParentKey:  addrKey,
+		SigningKey: addrKey,
+		File:       false,
+	})
+	if err != nil {
+		return rootDriveFixture{}, fmt.Errorf("generate root share key: %w", err)
+	}
+
+	rootNode, err := model.GenerateNodeKey(&cryptomodel.NodeKeyParams{
+		ParentKey:  shareNode.Key,
+		SigningKey: addrKey,
+		File:       false,
+	})
+	if err != nil {
+		return rootDriveFixture{}, fmt.Errorf("generate root folder key: %w", err)
+	}
+
+	rootHashKey, err := model.GenerateHashKey(rootNode.Key)
+	if err != nil {
+		return rootDriveFixture{}, fmt.Errorf("generate root hash key: %w", err)
+	}
+
+	rootName, err := model.EncryptName(&cryptomodel.EncryptNameInput{
+		Name:       "root",
+		ParentKey:  shareNode.Key,
+		SigningKey: addrKey,
+	})
+	if err != nil {
+		return rootDriveFixture{}, fmt.Errorf("encrypt root folder name: %w", err)
+	}
+
+	return assembleRootDriveFixture(shareID, rootLinkID, email, shareNode, rootNode, rootHashKey, rootName), nil
+}
+
+// assembleRootDriveFixture builds the API structs for the fake root share
+// and root folder.
+func assembleRootDriveFixture(
+	shareID string,
+	rootLinkID string,
+	email string,
+	shareNode *cryptomodel.GeneratedNodeKey,
+	rootNode *cryptomodel.GeneratedNodeKey,
+	rootHashKey *cryptomodel.GeneratedHashKey,
+	rootName string,
+) rootDriveFixture {
+
+	return rootDriveFixture{
+		share: api.ShareInfo{
+			ShareID:             shareID,
+			CreatorEmail:        email,
+			Key:                 shareNode.ArmoredKey,
+			Passphrase:          shareNode.ArmoredPassphrase,
+			PassphraseSignature: shareNode.ArmoredPassphraseSignature,
+			AddressID:           defaultAddressID,
+		},
+		link: api.LinkInfo{
+			LinkID:                  rootLinkID,
+			Type:                    api.LinkTypeFolder,
+			State:                   api.LinkStateActive,
+			Name:                    rootName,
+			NameSignatureEmail:      email,
+			NodeKey:                 rootNode.ArmoredKey,
+			NodePassphrase:          rootNode.ArmoredPassphrase,
+			NodePassphraseSignature: rootNode.ArmoredPassphraseSignature,
+			SignatureEmail:          email,
+		},
+		folder: api.FolderInfo{
+			NodeHashKey: rootHashKey.ArmoredHashKey,
+		},
+	}
 }
 
 // ExpireAccessTokens marks every currently issued session's access token as
@@ -137,28 +236,28 @@ func (s *Server) RefreshCount() int {
 
 // newAuthState constructs a complete fake Proton account with a verified
 // SRP-6a verifier and throwaway OpenPGP user and address keys.
-func newAuthState(cfg *AccountConfig, maxSpace int64) (*authState, error) {
+func newAuthState(cfg *AccountConfig, maxSpace int64) (*authState, *pgp.Key, error) {
 
 	c := normalizeAccountConfig(cfg)
 
 	modulusBytes, err := srp.VerifyModulus([]byte(testModulusSigned))
 	if err != nil {
-		return nil, fmt.Errorf("verify test modulus: %w", err)
+		return nil, nil, fmt.Errorf("verify test modulus: %w", err)
 	}
 
 	srpSalt := make([]byte, srp.SaltSize)
 	if _, err = rand.Read(srpSalt); err != nil {
-		return nil, fmt.Errorf("generate SRP salt: %w", err)
+		return nil, nil, fmt.Errorf("generate SRP salt: %w", err)
 	}
 
 	verifier, err := srp.Verifier(srp.Version4, []byte(c.Password), srpSalt, modulusBytes)
 	if err != nil {
-		return nil, fmt.Errorf("compute SRP verifier: %w", err)
+		return nil, nil, fmt.Errorf("compute SRP verifier: %w", err)
 	}
 
 	fixtures, err := buildAccountFixtures(c.Username, []byte(c.MailboxPassword), maxSpace, &c)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	passwordMode := api.PasswordModeOne
@@ -184,7 +283,7 @@ func newAuthState(cfg *AccountConfig, maxSpace int64) (*authState, error) {
 		salts:             fixtures.salts,
 		challenges:        make(map[string]*srp.ServerSession),
 		sessions:          make(map[string]*authSession),
-	}, nil
+	}, fixtures.addressKey, nil
 }
 
 // normalizeAccountConfig applies defaults to cfg and resolves derived
@@ -238,18 +337,25 @@ func buildAccountFixtures(
 		return accountFixtures{}, fmt.Errorf("generate user key: %w", err)
 	}
 
-	var addrKeyInfo api.AccountKeyInfo
+	var (
+		addrKeyInfo api.AccountKeyInfo
+		addrKey     *pgp.Key
+	)
+
 	if cfg.LegacyAddressKey {
-		addrKeyInfo, err = buildLegacyAddressKey(username, saltedPass, now)
+		addrKey, addrKeyInfo, err = buildLegacyAddressKey(username, saltedPass, now)
 	} else {
-		addrKeyInfo, err = buildMigratedAddressKey(username, userKey, now)
+		addrKey, addrKeyInfo, err = buildMigratedAddressKey(username, userKey, now)
 	}
 
 	if err != nil {
 		return accountFixtures{}, err
 	}
 
-	return assembleAccountFixtures(username, userArmored, &addrKeyInfo, keySalt, maxSpace, cfg), nil
+	fixtures := assembleAccountFixtures(username, userArmored, &addrKeyInfo, keySalt, maxSpace, cfg)
+	fixtures.addressKey = addrKey
+
+	return fixtures, nil
 }
 
 // assembleAccountFixtures builds the UserInfo, AddressInfo, and
@@ -312,14 +418,14 @@ func assembleAccountFixtures(
 
 // buildLegacyAddressKey creates a non-migrated address key locked directly
 // with saltedPass.
-func buildLegacyAddressKey(email string, saltedPass []byte, now time.Time) (api.AccountKeyInfo, error) {
+func buildLegacyAddressKey(email string, saltedPass []byte, now time.Time) (*pgp.Key, api.AccountKeyInfo, error) {
 
-	_, armored, err := generateArmoredKey(email, saltedPass, now)
+	key, armored, err := generateArmoredKey(email, saltedPass, now)
 	if err != nil {
-		return api.AccountKeyInfo{}, fmt.Errorf("generate legacy address key: %w", err)
+		return nil, api.AccountKeyInfo{}, fmt.Errorf("generate legacy address key: %w", err)
 	}
 
-	return api.AccountKeyInfo{
+	return key, api.AccountKeyInfo{
 		ID:         defaultAddressKeyID,
 		PrivateKey: armored,
 		Primary:    true,
@@ -330,19 +436,19 @@ func buildLegacyAddressKey(email string, saltedPass []byte, now time.Time) (api.
 
 // buildMigratedAddressKey creates a migrated address key locked with a
 // random hex token encrypted and detached-signed by userKey.
-func buildMigratedAddressKey(email string, userKey *pgp.Key, now time.Time) (api.AccountKeyInfo, error) {
+func buildMigratedAddressKey(email string, userKey *pgp.Key, now time.Time) (*pgp.Key, api.AccountKeyInfo, error) {
 
 	tokenRaw := make([]byte, addressTokenBytes)
 	if _, err := rand.Read(tokenRaw); err != nil {
-		return api.AccountKeyInfo{}, fmt.Errorf("generate address token: %w", err)
+		return nil, api.AccountKeyInfo{}, fmt.Errorf("generate address token: %w", err)
 	}
 
 	token := []byte(hex.EncodeToString(tokenRaw))
 	defer clear(token)
 
-	_, armoredKey, err := generateArmoredKey(email, token, now)
+	key, armoredKey, err := generateArmoredKey(email, token, now)
 	if err != nil {
-		return api.AccountKeyInfo{}, fmt.Errorf("generate migrated address key: %w", err)
+		return nil, api.AccountKeyInfo{}, fmt.Errorf("generate migrated address key: %w", err)
 	}
 
 	encToken, err := pgp.Encrypt(rand.Reader, token, &pgp.Encryption{
@@ -350,7 +456,7 @@ func buildMigratedAddressKey(email string, userKey *pgp.Key, now time.Time) (api
 		Time:       now,
 	})
 	if err != nil {
-		return api.AccountKeyInfo{}, fmt.Errorf("encrypt address token: %w", err)
+		return nil, api.AccountKeyInfo{}, fmt.Errorf("encrypt address token: %w", err)
 	}
 
 	armoredToken, err := armor.Encode(&armor.Block{
@@ -359,12 +465,12 @@ func buildMigratedAddressKey(email string, userKey *pgp.Key, now time.Time) (api
 		Checksum: true,
 	})
 	if err != nil {
-		return api.AccountKeyInfo{}, fmt.Errorf("armor address token: %w", err)
+		return nil, api.AccountKeyInfo{}, fmt.Errorf("armor address token: %w", err)
 	}
 
 	sigBytes, err := pgp.SignDetached(userKey, token, packet.SignatureBinary, now)
 	if err != nil {
-		return api.AccountKeyInfo{}, fmt.Errorf("sign address token: %w", err)
+		return nil, api.AccountKeyInfo{}, fmt.Errorf("sign address token: %w", err)
 	}
 
 	armoredSig, err := armor.Encode(&armor.Block{
@@ -373,10 +479,10 @@ func buildMigratedAddressKey(email string, userKey *pgp.Key, now time.Time) (api
 		Checksum: true,
 	})
 	if err != nil {
-		return api.AccountKeyInfo{}, fmt.Errorf("armor address token signature: %w", err)
+		return nil, api.AccountKeyInfo{}, fmt.Errorf("armor address token signature: %w", err)
 	}
 
-	return api.AccountKeyInfo{
+	return key, api.AccountKeyInfo{
 		ID:         defaultAddressKeyID,
 		PrivateKey: armoredKey,
 		Token:      string(armoredToken),

@@ -5,14 +5,14 @@ formats, and event handling stay aligned with Proton's official clients.
 
 - Upstream repository: `https://github.com/ProtonDriveApps/sdk`
 - Pinned tag: `js/v0.25.0`
-- Last reviewed: 2026-12-01
+- Last reviewed: 2026-12-02
 
 ## Package mapping
 
 | `neutron` package | `ProtonDriveApps/sdk` path | Status |
 |---|---|---|
 | `internal/drive/api` | `client/js/src/internal/apiService`, `client/js/src/internal/shares/apiService.ts`, `client/js/src/internal/nodes/apiService.ts`, `client/js/src/internal/upload/apiService.ts`, `client/js/src/internal/download/apiService.ts`, `client/js/src/internal/events/apiService.ts` | Implemented (D1) |
-| `internal/drive/cryptomodel` | `client/js/src/crypto` | Planned (D3) |
+| `internal/drive/cryptomodel` | `client/js/src/crypto`, `client/js/src/internal/nodes/extendedAttributes.ts`, `client/js/src/internal/upload/cryptoService.ts` | Implemented (D3, model `openpgp-v1.5`, writer format 1) |
 | `internal/drive/nodes` | `client/js/src/internal/nodes` | Planned (D4, D8) |
 | `internal/drive/upload` | `client/js/src/internal/upload` | Planned (D5) |
 | `internal/drive/download` | `client/js/src/internal/download` | Planned (D7) |

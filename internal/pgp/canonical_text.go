@@ -2,11 +2,21 @@ package pgp
 
 import "bytes"
 
+// maxCanonicalPrealloc bounds upfront preallocation in [canonicalText] so
+// adding the newline count to len(data) can never overflow int.
+const maxCanonicalPrealloc = 64 << 20
+
 // canonicalText returns data with every line ending as CR LF, the form
 // a text signature hashes (RFC 9580 §5.2.1.2). A CR LF stays as it is.
 func canonicalText(data []byte) []byte {
 
-	out := make([]byte, 0, len(data)+bytes.Count(data, []byte("\n")))
+	newlines := bytes.Count(data, []byte("\n"))
+	capHint := len(data)
+	if capHint <= maxCanonicalPrealloc && newlines <= maxCanonicalPrealloc {
+		capHint += newlines
+	}
+
+	out := make([]byte, 0, capHint)
 
 	for i, b := range data {
 		if b == '\n' && (i == 0 || data[i-1] != '\r') {
