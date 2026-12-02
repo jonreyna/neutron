@@ -32,12 +32,13 @@ const (
 	// beyond its ciphertext's plaintext size: keys, armored strings, and
 	// AEAD framing.
 	prepareRetainedSlack = 256 * kib
-	// prepareAllocFactor bounds transient allocations per plaintext byte. The
-	// OpenPGP encrypt path copies the block about six times (literal packet,
-	// framing, seal, and trial decrypt) besides the read buffer.
-	prepareAllocFactor = 8
+	// prepareAllocFactor bounds transient allocations per plaintext byte:
+	// the read buffer, the ciphertext, and the trial decrypt's plaintext,
+	// with room for the extra copies the race detector makes.
+	prepareAllocFactor = 5
 	// prepareAllocSlack bounds fixed transient allocations per file, mostly
-	// key generation and the zlib writer that compresses the XAttr.
+	// key generation and the zlib writer that compresses the XAttr, which
+	// is new each time here because collectTwice empties the pool.
 	prepareAllocSlack = 2 * mib
 )
 
@@ -595,7 +596,7 @@ func TestPrepareMemoryTracksFileSize(t *testing.T) {
 			}
 
 			var before, after runtime.MemStats
-			runtime.GC()
+			collectTwice()
 			runtime.ReadMemStats(&before)
 
 			p, err := up.Prepare(t.Context(), fx.rootID, "measured.bin", f, nil)
@@ -603,7 +604,7 @@ func TestPrepareMemoryTracksFileSize(t *testing.T) {
 				t.Fatalf("Prepare: %v", err)
 			}
 
-			runtime.GC()
+			collectTwice()
 			runtime.ReadMemStats(&after)
 			runtime.KeepAlive(p)
 
@@ -625,4 +626,17 @@ func TestPrepareMemoryTracksFileSize(t *testing.T) {
 			}
 		})
 	}
+}
+
+// collectTwice runs the garbage collector twice. A [sync.Pool] keeps idle
+// items, such as the pooled zlib writer that compresses the XAttr, through
+// one collection and frees them in the next; they belong to the process,
+// not to a prepared file, so a measurement after one collection would
+// count them.
+//
+//nolint:revive // call-to-gc: measuring retained memory needs full collections
+func collectTwice() {
+
+	runtime.GC()
+	runtime.GC()
 }
