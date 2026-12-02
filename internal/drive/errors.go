@@ -1,9 +1,8 @@
 package drive
 
 import (
-	"errors"
-
 	"github.com/jonreyna/neutron/internal/drive/api"
+	"github.com/jonreyna/neutron/internal/drive/upload"
 )
 
 // ErrNotFound reports a missing Drive node or revision (Code 2501).
@@ -21,4 +20,4 @@ var ErrCursorExpired = api.ErrCursorExpired
 
 // ErrFileChanged reports that a local file's size or modification time
 // changed while it was being read for upload.
-var ErrFileChanged = errors.New("file changed")
+var ErrFileChanged = upload.ErrFileChanged
