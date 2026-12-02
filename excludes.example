@@ -1,0 +1,26 @@
+# Starter exclude patterns for neutron sync and watch.
+# Copy and customize for your profile, then pass --exclude-from FILE.
+#
+# Rules:
+#   - Patterns match slash-separated paths relative to --source.
+#   - * matches within one segment; ** spans zero or more segments.
+#   - A trailing / matches directories only.
+#   - A pattern without an internal / matches at any depth unless prefixed with /.
+
+# Caches, trash, and package/build directories
+.cache/
+.local/share/Trash/
+**/node_modules/
+**/.venv/
+.local/share/Steam/
+.npm/
+.cargo/registry/
+go/pkg/mod/
+.mozilla/firefox/*/cache2/
+
+# Editor temporary files
+*.swp
+*~
+.#*
+4913
+*.tmp
