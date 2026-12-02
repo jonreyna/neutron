@@ -8,4 +8,8 @@ type flightCall[V any] struct {
 	val V
 	// err is the error returned by fn.
 	err error
+	// dups counts the callers that joined this call while it was in
+	// flight, not counting the leader that runs fn. Guarded by
+	// [SingleFlight] mu.
+	dups int
 }

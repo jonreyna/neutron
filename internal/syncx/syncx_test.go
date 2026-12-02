@@ -3,6 +3,7 @@ package syncx
 import (
 	"context"
 	"errors"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -48,7 +49,7 @@ func TestSingleFlightCollapsesConcurrentCalls(t *testing.T) {
 	}
 
 	<-started
-	time.Sleep(10 * time.Millisecond)
+	waitForDups(t, &sf, "node-1", callers-1)
 	close(gate)
 	wg.Wait()
 
@@ -68,6 +69,35 @@ func TestSingleFlightCollapsesConcurrentCalls(t *testing.T) {
 	})
 	if err != nil || v != 99 {
 		t.Fatalf("subsequent Do = (%d, %v), want (99, nil)", v, err)
+	}
+}
+
+// waitForDups blocks until n callers have joined the in-flight call for key
+// on sf. Releasing the leader before every caller has joined would let a
+// late caller start a second call, so tests wait here instead of sleeping.
+func waitForDups[K comparable, V any](t *testing.T, sf *SingleFlight[K, V], key K, n int) {
+
+	t.Helper()
+
+	for {
+		sf.mu.Lock()
+		call, ok := sf.calls[key]
+		dups := 0
+		if ok {
+			dups = call.dups
+		}
+
+		sf.mu.Unlock()
+
+		if !ok {
+			t.Fatalf("no call in flight for key %v", key)
+		}
+
+		if dups >= n {
+			return
+		}
+
+		runtime.Gosched()
 	}
 }
 
@@ -106,7 +136,7 @@ func TestSingleFlightErrorForgetAndContext(t *testing.T) {
 		}
 
 		<-started
-		time.Sleep(5 * time.Millisecond)
+		waitForDups(t, &sf, "bad", 3)
 		close(gate)
 		wg.Wait()
 		close(errCh)
