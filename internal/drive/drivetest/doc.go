@@ -13,4 +13,8 @@
 // Fault injection lets tests simulate HTTP 429 with Retry-After, 502 bad
 // gateway responses, dropped TCP connections, 2500 conflicts, 2501 not
 // found, quota exhaustion, and 9001 human verification gates.
+//
+// [Server.ConfigureAccount] enables Proton's SRP-6a login, TOTP 2FA,
+// two-password mode, token rotation, key salts, and throwaway OpenPGP user
+// and address keys backed by [internal/srp] and [internal/pgp].
 package drivetest

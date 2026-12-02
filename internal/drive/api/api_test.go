@@ -528,3 +528,58 @@ func TestGateDefaultConcurrencyCapAndCancel(t *testing.T) {
 	gate.Observe(DomainAPI, &http.Response{StatusCode: http.StatusOK}, nil)
 	gate.Observe(DomainStorage, &http.Response{StatusCode: http.StatusOK}, nil)
 }
+
+// TestProtonBoolJSON verifies ProtonBool accepts both integer 0/1 and JSON
+// boolean inputs while encoding as 0/1.
+func TestProtonBoolJSON(t *testing.T) {
+
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		input   string
+		want    ProtonBool
+		encoded string
+		wantErr bool
+	}{
+		{name: "integer one", input: "1", want: true, encoded: "1"},
+		{name: "integer zero", input: "0", want: false, encoded: "0"},
+		{name: "bool true", input: "true", want: true, encoded: "1"},
+		{name: "bool false", input: "false", want: false, encoded: "0"},
+		{name: "invalid value", input: "2", wantErr: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			var got ProtonBool
+			err := json.Unmarshal([]byte(tc.input), &got)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("Unmarshal(%s) succeeded, want error", tc.input)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Unmarshal(%s): %v", tc.input, err)
+			}
+
+			if got != tc.want {
+				t.Fatalf("got = %v, want %v", got, tc.want)
+			}
+
+			raw, err := json.Marshal(got)
+			if err != nil {
+				t.Fatalf("Marshal(%v): %v", got, err)
+			}
+
+			if string(raw) != tc.encoded {
+				t.Fatalf("Marshal(%v) = %s, want %s", got, raw, tc.encoded)
+			}
+		})
+	}
+}

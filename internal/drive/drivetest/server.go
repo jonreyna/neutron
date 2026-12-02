@@ -54,6 +54,8 @@ type Server struct {
 	faults []*Fault
 	// requests records every incoming HTTP request.
 	requests []RequestLog
+	// auth holds optional SRP account and session state.
+	auth *authState
 }
 
 const (
@@ -245,6 +247,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if strings.HasPrefix(r.URL.Path, "/storage/blocks/") {
 		s.routeStorage(w, r)
+		return
+	}
+
+	if s.routeAuth(w, r) {
+		return
+	}
+
+	if !s.requireSession(w, r) {
 		return
 	}
 
