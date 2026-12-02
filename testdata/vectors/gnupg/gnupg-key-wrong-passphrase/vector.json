@@ -1,0 +1,13 @@
+{
+  "id": "gnupg-key-wrong-passphrase",
+  "source": "gpg (GnuPG) 2.4.9: the key of gnupg-key-protected",
+  "description": "The protected GnuPG key with a wrong passphrase",
+  "kind": "key",
+  "inputs": {
+    "key": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlIYEaw9yPRYJKwYBBAHaRw8BAQdAEkuC/uRlilrUE7uXq4qq+l2iIYvnIM1Kj9+q\n/Hkhayv+BwMCmTV7hK34w9/9ZLJ34rTkeM4Ui+IuuCQOQQB2Vn2rIhvlozk05KBy\nB10XbWALAia9HcjCsTZ/BquKmGOpfd2r//KtNsjAD39csBiRikwXsbQrRjQgUHJv\ndGVjdGVkIDxmNC1wcm90ZWN0ZWRAZXhhbXBsZS5pbnZhbGlkPoiQBBMWCgA4FiEE\nyr9yv7h6PnAbDovDWRBnUSig4pMFAmsPcj0CGwMFCwkIBwIGFQoJCAsCBBYCAwEC\nHgECF4AACgkQWRBnUSig4pNGgwEA77zOfXZ7dOj6pPJcKE3bw0JN/CMmqNS6atpD\nYICsNlwA/Arv6fJ12HsNKF26Yvg+QfXinS3krzfV504VoE8KggMInIsEaw9yPRIK\nKwYBBAGXVQEFAQEHQBhnyZJc9CVSKOQ6y7oIKgIS117aVixCUJtnXPTcBsptAwEI\nB/4HAwIw8BGwZgIMUP1i2+Q4kfWE4Co7BXLJWAc6kyUQNkLtasm8l5pKvyQAArJ2\ngB0vmq4EgykJQ7sOpr7tNbr2A/NJ+kYyCfuJxAnF5waCjQKLiHgEGBYKACAWIQTK\nv3K/uHo+cBsOi8NZEGdRKKDikwUCaw9yPQIbDAAKCRBZEGdRKKDikx+2APoCshZj\nxBFHh6O3Lr4ftrIg6QGFytuliyUBPO5h6au1WgEAl/1zi1RpIW5PoAqdUmowK5Ai\nvdeHU216mVOAadGYZQw=\n=oUnQ\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "passphrase": "not the passphrase"
+  },
+  "expected": {
+    "error": "bad passphrase"
+  }
+}

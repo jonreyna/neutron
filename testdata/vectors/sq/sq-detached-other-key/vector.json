@@ -1,0 +1,15 @@
+{
+  "id": "sq-detached-other-key",
+  "source": "sq 1.4.1: the signature of sq-detached-subkey",
+  "description": "The signature of sq-detached-subkey checked against the GnuPG key",
+  "kind": "detached",
+  "inputs": {
+    "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3G0IUYzIFRlc3QgPGYzLXRlc3RAZXhhbXBsZS5pbnZhbGlkPoiQBBMWCgA4\nFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwMFCwkIBwIGFQoJCAsCBBYC\nAwECHgECF4AACgkQQBNKsIwEt4HSkgD9FNTxwFyWOpOJ22xdu3uhZHGoEHWNoAy2\nsYi0R+L3f90BAMWZ8WqbephPkRlLYRGQbUyqx7Z6UtAeAX9PliJUlgwAuDgEaw9i\nDRIKKwYBBAGXVQEFAQEHQBe2M6SOlrPv97jiHnkZ9IFolFjgk2ykh8Wm+SYVFbsF\nAwEIB4h4BBgWCgAgFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwwACgkQ\nQBNKsIwEt4HjZwEA8Q08p3eAy/Yqqh40eilzsJk5BkvYIPLrcCXo7dFmItwBAPBe\nFjwNtY3RTLqePu1pY/l5bNpQmlKh2it0MC+59bwD\n=z/ET\n-----END PGP PUBLIC KEY BLOCK-----\n",
+    "data": "line one\nline two  \n",
+    "signature": "-----BEGIN PGP SIGNATURE-----\n\nwr0EABYKAG8FgmsPcm4JEAZdwurJniZrRxQAAAAAAB4AIHNhbHRAbm90YXRpb25z\nLnNlcXVvaWEtcGdwLm9yZ/tX+5iyNZkWpgcotPzTsjiuh/++Sf3v+qvEkyIMUKFA\nFiEECvYQlIYCDu+HvQdIBl3C6smeJmsAAKmtAQCnYhztFHCV5tFJn1WdaQUV03lH\nIV2Z02bexDvDXUttuAEAzrgp6EGjyzMhG9kN9CcsfdcyJ3pSUzkQ6BgczJa+Rgo=\n=jU/Z\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "signature_type": 0,
+    "error": "key not found"
+  }
+}

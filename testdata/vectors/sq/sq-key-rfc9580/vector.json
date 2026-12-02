@@ -1,0 +1,33 @@
+{
+  "id": "sq-key-rfc9580",
+  "source": "sq 1.4.1: sq key generate --profile rfc9580 --cipher-suite cv25519; facts from sq inspect",
+  "description": "Unprotected throwaway v6 key (Ed25519 and X25519); its fingerprints and algorithms",
+  "kind": "key",
+  "inputs": {
+    "key": "-----BEGIN PGP PRIVATE KEY BLOCK-----\nComment: 5682 EE8E 4A78 97A0 1410 074F 0145 2FB4  9F6F 5BBD 02CC 6BCF DAC4 8FF1 9A73 D251\nComment: <f4-sq-v6@example.invalid>\n\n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\n=+8ZZ\n-----END PGP PRIVATE KEY BLOCK-----\n"
+  },
+  "expected": {
+    "primary": {
+      "fingerprint": "5682EE8E4A7897A01410074F01452FB49F6F5BBD02CC6BCFDAC48FF19A73D251",
+      "algorithm": 27,
+      "version": 6
+    },
+    "subkeys": [
+      {
+        "fingerprint": "1DFC829507B54D5405F8A5F3BAAEFC7D4EB9EC2E4CBF23FA3AD5E86C428BF96D",
+        "algorithm": 25,
+        "version": 6
+      },
+      {
+        "fingerprint": "FC6657DECD86534C78B1E7304F1A1F23856C9D84BE47F9DCC9B8051721E0A5F0",
+        "algorithm": 27,
+        "version": 6
+      },
+      {
+        "fingerprint": "F41C74D4EF26BD7D2DEC7551DE314C41250AD7AF49483FEB81347813C1252445",
+        "algorithm": 27,
+        "version": 6
+      }
+    ]
+  }
+}
