@@ -9,7 +9,9 @@
 //
 // [Seal] and [Open] encrypt and decrypt a v1 SEIPD body: a random prefix
 // whose last two octets repeat, the plaintext packets, and a Modification
-// Detection Code (the SHA-1 of everything before it). Open checks the MDC
+// Detection Code (the SHA-1 of everything before it). [AppendSeal]
+// appends the whole framed packet instead, encrypting the plaintext
+// parts in place in the caller's buffer. Open checks the MDC
 // in constant time and returns [ErrIntegrity], with no plaintext, when it
 // fails. It ignores the repeated prefix octets: RFC 9580 forbids using
 // them as a quick check, which would leak a decryption oracle.

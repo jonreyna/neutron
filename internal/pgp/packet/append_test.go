@@ -3,8 +3,11 @@ package packet
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
+
+	"github.com/jonreyna/neutron/internal/testutil"
 )
 
 // newSamplePackets returns one packet of every type this package
@@ -225,6 +228,101 @@ func TestAppendPartialSplitsChunks(t *testing.T) {
 	}
 }
 
+// TestAppendFormatSized checks that the packets AppendFormat frames in
+// place, Literal Data and SEIPD, get the same octets as a header followed
+// by the body built apart, at every length encoding boundary and in both
+// formats, after existing contents of b.
+func TestAppendFormatSized(t *testing.T) {
+
+	t.Parallel()
+
+	type sizedCase struct {
+		name   string
+		p      Interface
+		format Format
+	}
+
+	salt := bytes.Repeat([]byte{5}, seipdSaltSize)
+
+	sizes := []int{0, 1, 185, 186, 191, 192, 8377, 8378, 8383, 8384, 70000}
+	tests := make([]sizedCase, 0, 4*len(sizes))
+
+	for _, n := range sizes {
+		data := bytes.Repeat([]byte{'d'}, n)
+		lit := &Literal{Format: 'b', FileName: []byte("f"), Data: data}
+		v2 := &SEIPD{Version: 2, Cipher: CipherAES256, AEAD: AEADGCM, ChunkSize: 12, Salt: salt, Data: data}
+
+		tests = append(tests,
+			sizedCase{name: fmt.Sprintf("literal %d OpenPGP", n), p: lit, format: FormatOpenPGP},
+			sizedCase{name: fmt.Sprintf("literal %d legacy", n), p: lit, format: FormatLegacy},
+			sizedCase{name: fmt.Sprintf("SEIPD v1 %d", n), p: &SEIPD{Version: 1, Data: data}, format: FormatOpenPGP},
+			sizedCase{name: fmt.Sprintf("SEIPD v2 %d", n), p: v2, format: FormatOpenPGP},
+		)
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			body, err := tc.p.AppendBody(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			want, err := appendFormatHeader([]byte("prefix"), tc.p.Tag(), len(body), tc.format)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			want = append(want, body...)
+
+			got, err := AppendFormat([]byte("prefix"), tc.p, tc.format)
+			if err != nil {
+				t.Fatalf("AppendFormat() error = %v", err)
+			}
+
+			if !bytes.Equal(got, want) {
+				t.Errorf("AppendFormat() = %X, want %X", got, want)
+			}
+
+			if tc.format != FormatOpenPGP {
+				return
+			}
+
+			head, err := AppendHeader([]byte("prefix"), tc.p.Tag(), len(body))
+			if err != nil || !bytes.Equal(append(head, body...), want) {
+				t.Errorf("AppendHeader() = %X, %v, want the header of %X", head, err, want)
+			}
+		})
+	}
+}
+
+// TestAppendFormatSizedAllocs checks that framing a large Literal Data
+// packet allocates its output once and does not copy the body apart.
+//
+//nolint:paralleltest // testutil.AllocatedBytes reads the process-wide allocation counter
+func TestAppendFormatSizedAllocs(t *testing.T) {
+
+	if testutil.RaceEnabled {
+		t.Skip("the race detector changes what allocates")
+	}
+
+	lit := &Literal{Format: 'b', Data: make([]byte, 1<<20)}
+
+	got := testutil.AllocatedBytes(5, func() {
+		if _, err := Append(nil, lit); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	// Runtime rounding fits in the slack; a second copy would not.
+	const slack = 64 << 10
+	if want := uint64(len(lit.Data)) + slack; got > want {
+		t.Errorf("Append() allocated %d bytes for a %d-byte literal, want at most %d", got, len(lit.Data), want)
+	}
+}
+
 // TestAppendErrors checks the packets and options the append functions
 // refuse.
 func TestAppendErrors(t *testing.T) {
@@ -280,6 +378,11 @@ func TestAppendErrors(t *testing.T) {
 			name:    "v2 SEIPD with a short salt",
 			append:  func() ([]byte, error) { return Append(nil, &SEIPD{Version: 2, Salt: []byte{1}}) },
 			wantErr: ErrMalformed,
+		},
+		{
+			name:    "SEIPD version 3",
+			append:  func() ([]byte, error) { return Append(nil, &SEIPD{Version: 3, Data: []byte{1}}) },
+			wantErr: ErrUnsupported,
 		},
 		{
 			name:    "literal file name over 255 octets",

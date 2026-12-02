@@ -59,10 +59,7 @@ func TestDecryptStructure(t *testing.T) {
 
 			t.Parallel()
 
-			seipd, err := seal(rand.Reader, sk, appendPackets(t, tc.inner...))
-			if err != nil {
-				t.Fatal(err)
-			}
+			seipd := sealed(t, sk, appendPackets(t, tc.inner...))
 
 			msg, err := Decrypt(appendPackets(t, seipd), &Decryption{
 				SessionKey: sk,
@@ -89,10 +86,7 @@ func TestDecryptOuterStructure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	seipd, err := seal(rand.Reader, sk, appendPackets(t, &packet.Literal{Format: 'b'}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	seipd := sealed(t, sk, appendPackets(t, &packet.Literal{Format: 'b'}))
 
 	tests := []struct {
 		name    string
@@ -138,10 +132,7 @@ func TestDecryptLimitsDecompression(t *testing.T) {
 	// maxDecompressed, so raising the limit fails the test.
 	bomb := compressed(t, &packet.Literal{Format: 'b', Data: make([]byte, 64<<20)})
 
-	seipd, err := seal(rand.Reader, sk, appendPackets(t, bomb))
-	if err != nil {
-		t.Fatal(err)
-	}
+	seipd := sealed(t, sk, appendPackets(t, bomb))
 
 	if _, err := Decrypt(appendPackets(t, seipd), &Decryption{SessionKey: sk}); !errors.Is(err, deflate.ErrTooLarge) {
 		t.Fatalf("Decrypt() error = %v, want deflate.ErrTooLarge", err)
@@ -168,10 +159,7 @@ func TestDecryptPairsVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	seipd, err := seal(rand.Reader, sk, appendPackets(t, &packet.Literal{Format: 'b'}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	seipd := sealed(t, sk, appendPackets(t, &packet.Literal{Format: 'b'}))
 
 	_, err = Decrypt(appendPackets(t, pkesk, seipd), &Decryption{Keys: &Keyring{Keys: []*Key{key}}})
 	if !errors.Is(err, ErrKeyNotFound) {
@@ -233,4 +221,27 @@ func appendPackets(tb testing.TB, packets ...packet.Interface) []byte {
 	}
 
 	return out
+}
+
+// sealed encrypts inner with sk into a SEIPD packet, as Encrypt does.
+func sealed(tb testing.TB, sk *SessionKey, inner []byte) *packet.SEIPD {
+
+	tb.Helper()
+
+	b, err := appendSEIPD(nil, rand.Reader, sk, [][]byte{inner})
+	if err != nil {
+		tb.Fatal(err)
+	}
+
+	packets, err := packet.Parse(b)
+	if err != nil {
+		tb.Fatal(err)
+	}
+
+	p, ok := packets[0].(*packet.SEIPD)
+	if !ok || len(packets) != 1 {
+		tb.Fatalf("appendSEIPD() wrote %d packets, first %T, want one SEIPD", len(packets), packets[0])
+	}
+
+	return p
 }

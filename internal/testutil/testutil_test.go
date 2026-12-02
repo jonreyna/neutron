@@ -107,3 +107,43 @@ func TestWriteTree(t *testing.T) {
 		}
 	}
 }
+
+// TestAllocatedBytes checks that AllocatedBytes reports about the size of
+// what f allocates, including nothing.
+//
+//nolint:paralleltest // AllocatedBytes reads the process-wide allocation counter
+func TestAllocatedBytes(t *testing.T) {
+
+	tests := []struct {
+		name string
+		size uint64
+	}{
+		{name: "nothing", size: 0},
+		{name: "one MiB", size: 1 << 20},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			// sink keeps the allocations: the closure's writes escape.
+			var sink []byte
+
+			got := AllocatedBytes(4, func() {
+				if tc.size > 0 {
+					sink = make([]byte, tc.size)
+				}
+			})
+
+			if uint64(len(sink)) != tc.size {
+				t.Fatalf("sink holds %d bytes, want %d", len(sink), tc.size)
+			}
+
+			// The runtime rounds a large allocation up by up to a few
+			// pages.
+			const slack = 16 << 10
+			if got < tc.size || got > tc.size+slack {
+				t.Errorf("AllocatedBytes() = %d, want %d to %d", got, tc.size, tc.size+slack)
+			}
+		})
+	}
+}

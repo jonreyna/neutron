@@ -12,7 +12,7 @@ func withHeader(tb testing.TB, tag Tag, body []byte) []byte {
 
 	tb.Helper()
 
-	data, err := appendHeader(nil, tag, len(body), FormatOpenPGP)
+	data, err := appendFormatHeader(nil, tag, len(body), FormatOpenPGP)
 	if err != nil {
 		tb.Fatal(err)
 	}

@@ -3,7 +3,10 @@
 // message key and IV derived from the session key by HKDF-SHA256.
 //
 // [Seal] encrypts plaintext packets into a [packet.SEIPD] with a fresh
-// salt, and [Open] decrypts one. Only GCM, the mode Proton Drive uses, is
+// salt, and [Open] decrypts one. [AppendSeal] writes the same packet,
+// framed, straight into a caller's buffer, taking the plaintext in parts
+// and sealing each chunk in place, so encrypting a block allocates only
+// its output. Only GCM, the mode Proton Drive uses, is
 // supported; EAX and OCB return [packet.ErrUnsupported].
 //
 // Open authenticates every chunk and the final tag, which covers the

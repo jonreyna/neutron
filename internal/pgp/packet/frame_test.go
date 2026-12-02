@@ -152,7 +152,7 @@ func TestBodyLengthRoundTrip(t *testing.T) {
 	}
 }
 
-// TestAppendHeaderErrors checks the headers appendHeader refuses.
+// TestAppendHeaderErrors checks the headers appendFormatHeader refuses.
 func TestAppendHeaderErrors(t *testing.T) {
 
 	t.Parallel()
@@ -174,8 +174,8 @@ func TestAppendHeaderErrors(t *testing.T) {
 
 			t.Parallel()
 
-			if _, err := appendHeader(nil, tc.tag, tc.n, tc.format); !errors.Is(err, ErrUnsupported) {
-				t.Errorf("appendHeader() error = %v, want %v", err, ErrUnsupported)
+			if _, err := appendFormatHeader(nil, tc.tag, tc.n, tc.format); !errors.Is(err, ErrUnsupported) {
+				t.Errorf("appendFormatHeader() error = %v, want %v", err, ErrUnsupported)
 			}
 		})
 	}

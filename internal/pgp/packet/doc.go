@@ -3,7 +3,10 @@
 // Lengths, and the packet types Proton Drive uses.
 //
 // [Parse] splits data into packets, each an [Interface]; [Append],
-// [AppendFormat] and [AppendPartial] serialize them. Every packet type
+// [AppendFormat] and [AppendPartial] serialize them. AppendFormat writes
+// a Literal Data or SEIPD body in place after its header, so megabytes of
+// data are copied once. Writers that produce a body themselves, such as
+// an encrypted one, start it with [AppendHeader]. Every packet type
 // round-trips: parsing what Append wrote gives back an equal value, and a
 // parsed packet serializes to its original body.
 //
