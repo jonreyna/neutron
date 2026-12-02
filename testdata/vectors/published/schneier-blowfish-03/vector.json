@@ -1,0 +1,13 @@
+{
+  "id": "schneier-blowfish-03",
+  "source": "Bruce Schneier Blowfish test vectors (vectors.txt)",
+  "description": "Sparse key and plaintext",
+  "kind": "blowfish",
+  "inputs": {
+    "key_hex": "3000000000000000",
+    "plaintext_hex": "1000000000000001"
+  },
+  "expected": {
+    "ciphertext_hex": "7D856F9A613063F2"
+  }
+}

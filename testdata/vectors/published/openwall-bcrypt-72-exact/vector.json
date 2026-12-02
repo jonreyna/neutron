@@ -1,0 +1,13 @@
+{
+  "id": "openwall-bcrypt-72-exact",
+  "source": "Openwall crypt_blowfish / John the Ripper (BF_common.c)",
+  "description": "Exact 72-byte repeating 0x55 0xaa 0xff password",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF55AAFF",
+    "setting": "$2a$05$/OK.fbVrR/bpIqNJ5ianF."
+  },
+  "expected": {
+    "hash": "$2a$05$/OK.fbVrR/bpIqNJ5ianF.9tQZzcJfm3uj2NvJ/n5xkhpqLrMpWCe"
+  }
+}

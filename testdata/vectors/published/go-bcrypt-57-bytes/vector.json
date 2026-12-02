@@ -1,0 +1,13 @@
+{
+  "id": "go-bcrypt-57-bytes",
+  "source": "golang.org/x/crypto/bcrypt (bcrypt_test.go)",
+  "description": "57-byte password exceeds standard 56-byte Blowfish key limit",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "303132333435363738393031323334353637383930313233343536373839303132333435363738393031323334353637383930313233343536",
+    "setting": "$2a$10$XajjQvNhvvRt5GSeFk1xFe"
+  },
+  "expected": {
+    "hash": "$2a$10$XajjQvNhvvRt5GSeFk1xFe5l47dONXg781AmZtd869sO8zfsHuw7C"
+  }
+}

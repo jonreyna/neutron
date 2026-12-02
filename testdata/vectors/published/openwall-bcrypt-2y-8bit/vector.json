@@ -1,0 +1,13 @@
+{
+  "id": "openwall-bcrypt-2y-8bit",
+  "source": "Openwall crypt_blowfish / John the Ripper (BF_common.c)",
+  "description": "High-bit byte 0xa3 at cost 5 ($2y$, unsigned 8-bit check)",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "A3",
+    "setting": "$2y$05$/OK.fbVrR/bpIqNJ5ianF."
+  },
+  "expected": {
+    "hash": "$2y$05$/OK.fbVrR/bpIqNJ5ianF.Sa7shbm4.OzKpvFnX1pQLmQW96oUlCq"
+  }
+}

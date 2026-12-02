@@ -1,0 +1,13 @@
+{
+  "id": "openwall-bcrypt-2x-unsupported",
+  "source": "Openwall crypt_blowfish / John the Ripper (BF_common.c)",
+  "description": "Buggy $2x$ version prefix must return unsupported",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "A3",
+    "setting": "$2x$05$/OK.fbVrR/bpIqNJ5ianF."
+  },
+  "expected": {
+    "error": "unsupported"
+  }
+}

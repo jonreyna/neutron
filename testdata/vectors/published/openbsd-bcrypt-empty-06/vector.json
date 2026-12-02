@@ -1,0 +1,13 @@
+{
+  "id": "openbsd-bcrypt-empty-06",
+  "source": "OpenBSD / Damien Miller bcrypt test vectors",
+  "description": "Empty password at cost 6 ($2a$)",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "",
+    "setting": "$2a$06$DCq7YPn5Rq63x1Lad4cll."
+  },
+  "expected": {
+    "hash": "$2a$06$DCq7YPn5Rq63x1Lad4cll.TV4S6ytwfsfvkgY8jIucDrjc8deX1s."
+  }
+}

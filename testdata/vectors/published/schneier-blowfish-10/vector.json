@@ -1,0 +1,13 @@
+{
+  "id": "schneier-blowfish-10",
+  "source": "Bruce Schneier Blowfish test vectors (vectors.txt)",
+  "description": "Semi-weak DES-style key with ascending plaintext",
+  "kind": "blowfish",
+  "inputs": {
+    "key_hex": "1F1F1F1F0E0E0E0E",
+    "plaintext_hex": "0123456789ABCDEF"
+  },
+  "expected": {
+    "ciphertext_hex": "A790795108EA3CAE"
+  }
+}

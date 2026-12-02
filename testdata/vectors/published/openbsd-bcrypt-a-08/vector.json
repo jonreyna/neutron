@@ -1,0 +1,13 @@
+{
+  "id": "openbsd-bcrypt-a-08",
+  "source": "OpenBSD / Damien Miller bcrypt test vectors",
+  "description": "Single-character password at cost 8 ($2a$)",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "61",
+    "setting": "$2a$08$cfcvVd2aQ8CMvoMpP2EBfe"
+  },
+  "expected": {
+    "hash": "$2a$08$cfcvVd2aQ8CMvoMpP2EBfeodLEkkFJ9umNEfPD18.hUF62qqlC/V."
+  }
+}
