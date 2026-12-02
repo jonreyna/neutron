@@ -139,6 +139,35 @@ func (s *Store) Root(ctx context.Context) (Node, error) {
 	return entry.Node, nil
 }
 
+// VolumeID returns the primary Drive volume identifier, bootstrapping on the
+// first call. Unlike [Store.Volume] it never queries quota.
+func (s *Store) VolumeID(ctx context.Context) (string, error) {
+
+	boot, err := s.ensureBootstrap(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	return boot.volumeID, nil
+}
+
+// SigningAddress returns the unlocked account address that signs new nodes,
+// names, block signatures, and revision manifests on this volume,
+// bootstrapping on the first call. Its keyring holds at least one key.
+func (s *Store) SigningAddress(ctx context.Context) (account.Address, error) {
+
+	boot, err := s.ensureBootstrap(ctx)
+	if err != nil {
+		return account.Address{}, err
+	}
+
+	if _, err := signingPrimaryKey(boot); err != nil {
+		return account.Address{}, err
+	}
+
+	return boot.signingAddress, nil
+}
+
 // Get returns the decrypted [Node] for id from cache or fetches and decrypts
 // it on a miss, collapsing concurrent misses via singleflight.
 func (s *Store) Get(ctx context.Context, id string) (Node, error) {
