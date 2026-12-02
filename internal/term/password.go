@@ -3,6 +3,7 @@
 package term
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,11 +11,11 @@ import (
 	"unsafe"
 )
 
-// maxPasswordBytes caps a password read to bound allocation on unexpected
+// maxLineBytes caps a password or line read to bound allocation on unexpected
 // input streams.
-const maxPasswordBytes = 4096
+const maxLineBytes = 4096
 
-// ErrPasswordTooLong reports a password line exceeding [maxPasswordBytes].
+// ErrPasswordTooLong reports a password line exceeding [maxLineBytes].
 var ErrPasswordTooLong = errors.New("term: password exceeds maximum length")
 
 // IsTerminal reports whether fd refers to a Linux terminal device.
@@ -32,14 +33,34 @@ func IsTerminal(fd int) bool {
 // ReadPassword reads a line of input from terminal file descriptor fd with
 // local echo disabled, strips the trailing newline or carriage return, and
 // always restores the original terminal settings before returning.
-func ReadPassword(fd int) ([]byte, error) {
+func ReadPassword(fd int) ([]byte, error) { return ReadPasswordContext(context.Background(), fd) }
+
+// ReadPasswordContext is [ReadPassword] that also returns once ctx is done,
+// for example when SIGINT cancels it. It restores the terminal settings
+// right away and returns ctx's cause. The read itself can't be interrupted:
+// it keeps waiting in the background until a line arrives or the process
+// exits, and then clears what it read.
+func ReadPasswordContext(ctx context.Context, fd int) ([]byte, error) {
+
+	return readPasswordUntilDone(ctx, fd, nil)
+}
+
+// readPasswordUntilDone is [ReadPasswordContext] that also closes finished,
+// when it isn't nil, once the underlying read has ended, which is later
+// than the return when ctx was canceled. Tests wait on it before closing
+// fd.
+func readPasswordUntilDone(ctx context.Context, fd int, finished chan<- struct{}) ([]byte, error) {
 
 	if fd < 0 {
+		closeIfSet(finished)
+
 		return nil, fmt.Errorf("read password: %w", syscall.EBADF)
 	}
 
 	oldState, err := getTermios(fd)
 	if err != nil {
+		closeIfSet(finished)
+
 		return nil, fmt.Errorf("read terminal state: %w", err)
 	}
 
@@ -49,10 +70,12 @@ func ReadPassword(fd int) ([]byte, error) {
 	newState.Iflag |= syscall.ICRNL
 
 	if err := setTermios(fd, &newState); err != nil {
+		closeIfSet(finished)
+
 		return nil, fmt.Errorf("disable terminal echo: %w", err)
 	}
 
-	password, readErr := readLineUnbuffered(fd)
+	password, readErr := readLineUntilDone(ctx, fd, ErrPasswordTooLong, finished)
 
 	restoreErr := setTermios(fd, &oldState)
 	if restoreErr != nil {
@@ -69,8 +92,9 @@ func ReadPassword(fd int) ([]byte, error) {
 }
 
 // readLineUnbuffered reads one line from fd one byte at a time so unread
-// bytes after the newline remain available on fd.
-func readLineUnbuffered(fd int) ([]byte, error) {
+// bytes after the newline remain available on fd. A line longer than
+// [maxLineBytes] returns tooLong.
+func readLineUnbuffered(fd int, tooLong error) ([]byte, error) {
 
 	var (
 		buf [1]byte
@@ -95,8 +119,8 @@ func readLineUnbuffered(fd int) ([]byte, error) {
 			return trimTrailingCR(out), nil
 		}
 
-		if len(out) >= maxPasswordBytes {
-			return out, ErrPasswordTooLong
+		if len(out) >= maxLineBytes {
+			return out, tooLong
 		}
 
 		out = append(out, buf[0])

@@ -22,7 +22,8 @@ Commands:
   manifest   inspect the local manifest store
   help       show this help
 
-None of the commands is implemented yet.
+login and probe are implemented; the other commands aren't yet.
+Run neutron <command> -h for a command's flags.
 `
 
 // writeUsage writes [usageText] to w.

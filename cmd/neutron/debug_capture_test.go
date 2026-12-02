@@ -267,14 +267,14 @@ func TestDebugCaptureOffline(t *testing.T) {
 
 	// Missing --throwaway-account must fail with usage error.
 	var stdout, stderr bytes.Buffer
-	err = run([]string{
+	err = run(ctx, []string{
 		"debug", "capture",
 		"--dest", "/my-files/golden",
 		"--client", "drivetest-v1",
 		"--out", outDir,
 		"--session", sessionPath,
 		"--api-url", srv.URL(),
-	}, &stdout, &stderr)
+	}, &process{stdout: &stdout, stderr: &stderr})
 	if !errors.Is(err, errThrowawayRequired) {
 		t.Fatalf("run without --throwaway-account = %v, want errThrowawayRequired", err)
 	}
@@ -282,7 +282,7 @@ func TestDebugCaptureOffline(t *testing.T) {
 	// With --throwaway-account, capture succeeds and verifies via cryptomodeltest.
 	stdout.Reset()
 	stderr.Reset()
-	err = run([]string{
+	err = run(ctx, []string{
 		"debug", "capture",
 		"--dest", "/my-files/golden",
 		"--client", "drivetest-v1",
@@ -290,7 +290,7 @@ func TestDebugCaptureOffline(t *testing.T) {
 		"--session", sessionPath,
 		"--api-url", srv.URL(),
 		"--throwaway-account",
-	}, &stdout, &stderr)
+	}, &process{stdout: &stdout, stderr: &stderr})
 	if err != nil {
 		t.Fatalf("run debug capture: %v (stderr: %s)", err, stderr.String())
 	}

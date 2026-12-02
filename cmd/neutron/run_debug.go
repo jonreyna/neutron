@@ -51,28 +51,28 @@ var errDestNotFound = errors.New("destination path not found")
 var errMissingRevision = errors.New("missing active revision")
 
 // runDebug dispatches hidden diagnostic subcommands under "neutron debug".
-func runDebug(args []string, stdout, stderr io.Writer) error {
+func runDebug(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 
 	if len(args) == 0 {
 		return errorUsage(fmt.Errorf("%w: expected capture", errUnknownDebugCommand))
 	}
 
 	if args[0] == "capture" {
-		return runDebugCapture(args[1:], stdout, stderr)
+		return runDebugCapture(ctx, args[1:], stdout, stderr)
 	}
 
 	return errorUsage(fmt.Errorf("%w %q", errUnknownDebugCommand, args[0]))
 }
 
 // runDebugCapture parses flags and executes "neutron debug capture".
-func runDebugCapture(args []string, stdout, stderr io.Writer) error {
+func runDebugCapture(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 
 	opts, err := parseCaptureFlags(args, stderr)
 	if err != nil {
 		return err
 	}
 
-	return executeCapture(context.Background(), &opts, stdout)
+	return executeCapture(ctx, &opts, stdout)
 }
 
 // parseCaptureFlags parses and validates the flags for "debug capture".

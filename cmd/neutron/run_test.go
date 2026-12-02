@@ -52,7 +52,7 @@ func TestRun(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 
-			err := run(tc.args, &stdout, &stderr)
+			err := run(t.Context(), tc.args, &process{stdout: &stdout, stderr: &stderr})
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("run() error = %v, want %v", err, tc.wantErr)
 			}
