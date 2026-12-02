@@ -18,15 +18,33 @@ formats, and event handling stay aligned with Proton's official clients.
 | `internal/drive/download` | `client/js/src/internal/download` | Planned (D7) |
 | `internal/drive/events` | `client/js/src/internal/events` | Planned (D7) |
 
-## Open items to confirm against the SDK
+## Upload behavior checked against the SDK
 
-- `IntendedUploadSize`: neutron rounds the size up to whole 4 MiB blocks.
-  Confirm the SDK's coarsening rule before the D6 live probe.
-- `ChecksumVerified`: neutron sends `false`, since it has no expected SHA-1
-  to check the computed one against. Confirm what the SDK sends when it
-  computes the digest in the same pass.
-- Leftover drafts: neutron deletes a conflicting draft only when its
-  `ClientUID` matches its own. Confirm the SDK applies the same check.
+Checked 2026-12-02 against `client/js/src/internal/upload` and
+`client/js/src/telemetry.ts` at `js/v0.25.0`.
+
+- `IntendedUploadSize`: matches. neutron coarsens the size the way the
+  SDK's `reduceSizePrecision` does: 0 stays 0, under 4,096 bytes becomes
+  4,095, under 100,000 becomes 100,000, and larger sizes round down to a
+  multiple of 100,000. A new file's draft sends `null` unless the result is
+  over 100,000 (`apiService.createDraft`); a revision's draft sends the
+  result, or `null` for an empty file (`apiService.createDraftRevision`).
+- `ChecksumVerified`: matches. The SDK sends `true` only when its caller
+  passed an expected SHA-1 and the computed one equals it (a mismatch fails
+  the upload), and `false` otherwise. neutron has no expected SHA-1, so it
+  sends `false`.
+- Leftover drafts: neutron is stricter on purpose. Like the SDK
+  (`manager.handleConflictError`), it deletes a conflicting draft only when
+  `ConflictDraftClientUID` equals its own non-empty `ClientUID`, and retries
+  the create. The SDK checks only that `ConflictDraftRevisionID` is set, then
+  deletes the whole link with `delete_multiple`, so a file with an active
+  revision and a draft revision in progress could be deleted along with
+  it. neutron also requires that the conflict has no active revision.
+  Whether Proton reports a draft revision on an active file is checked live
+  in D6.
+- Draft revisions: the SDK's `createDraftRevision` doesn't handle a
+  conflicting draft revision at all. neutron deletes only that draft revision
+  (never the file) when its `ClientUID` matches, then retries once.
 
 ## Review checklist for new SDK tags
 
