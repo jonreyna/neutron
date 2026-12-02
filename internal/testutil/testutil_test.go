@@ -54,7 +54,7 @@ func TestCheckGoroutinesCleanAndDelayedExit(t *testing.T) {
 //nolint:paralleltest // inspects the process-wide goroutine count
 func TestCheckGoroutinesDetectsLeak(t *testing.T) {
 
-	before := runtime.NumGoroutine()
+	before := settledGoroutineCount()
 	started := make(chan struct{})
 	release := make(chan struct{})
 	exited := make(chan struct{})
@@ -81,6 +81,31 @@ func TestCheckGoroutinesDetectsLeak(t *testing.T) {
 	if !strings.Contains(msg, "goroutine leak:") || !strings.Contains(msg, "goroutine ") {
 		t.Fatalf("unexpected leak message:\n%s", msg)
 	}
+}
+
+// settledGoroutineCount returns [runtime.NumGoroutine] once it reads the
+// same twice in a row, a millisecond apart. The goroutine that ran the
+// previous test reports it done before it returns, so it can still be
+// counted when the next test starts; if it exits after a baseline is
+// taken, it hides one leaked goroutine.
+func settledGoroutineCount() int {
+
+	const maxReads = 200
+
+	n := runtime.NumGoroutine()
+	for range maxReads {
+		runtime.Gosched()
+		time.Sleep(time.Millisecond)
+
+		m := runtime.NumGoroutine()
+		if m == n {
+			return n
+		}
+
+		n = m
+	}
+
+	return n
 }
 
 // TestWriteTree creates nested files and verifies their contents on disk.

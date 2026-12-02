@@ -70,30 +70,32 @@ func sealedLen(block cipher.Block, n int) int { return block.BlockSize() + repea
 
 // appendSealed appends the random prefix, its repeated octets, the
 // concatenation of parts and the MDC to b, then encrypts what it appended
-// in place.
+// in place. It grows b once, so buf, the sealed body, is built in b's
+// spare capacity and never reallocates.
 func appendSealed(b []byte, rand io.Reader, block cipher.Block, parts ...[]byte) ([]byte, error) {
 
 	size := block.BlockSize()
 	start := len(b)
+	b = slices.Grow(b, sealedLen(block, totalLen(parts)))
+	buf := b[start : start+size]
 
-	b = slices.Grow(b, sealedLen(block, totalLen(parts)))[:start+size]
-	if _, err := io.ReadFull(rand, b[start:]); err != nil {
+	if _, err := io.ReadFull(rand, buf); err != nil {
 		return nil, fmt.Errorf("read random prefix: %w", err)
 	}
 
-	b = append(b, b[start+size-repeatSize:start+size]...)
+	buf = append(buf, buf[size-repeatSize:size]...)
 	for _, p := range parts {
-		b = append(b, p...)
+		buf = append(buf, p...)
 	}
 
-	b = append(b, mdcHeader, mdcLength)
+	buf = append(buf, mdcHeader, mdcLength)
 
-	sum := sha1.Sum(b[start:]) //nolint:gosec // G401: RFC 9580 §5.13.1 requires SHA-1 for the MDC
-	b = append(b, sum[:]...)
+	sum := sha1.Sum(buf) //nolint:gosec // G401: RFC 9580 §5.13.1 requires SHA-1 for the MDC
+	buf = append(buf, sum[:]...)
 
-	NewEncrypter(block, make([]byte, size)).XORKeyStream(b[start:], b[start:])
+	NewEncrypter(block, make([]byte, size)).XORKeyStream(buf, buf)
 
-	return b, nil
+	return b[:start+len(buf)], nil
 }
 
 // totalLen returns the combined length of parts.
