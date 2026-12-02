@@ -164,7 +164,7 @@ func TestReadPasswordRestoresStateOnError(t *testing.T) {
 
 		// Canonical PTY buffers cap a single line at 4095 bytes; sending
 		// VEOF (0x04) after each 2048-byte chunk flushes it to the reader
-		// without terminating the read until maxPasswordBytes is exceeded.
+		// without terminating the read until maxLineBytes is exceeded.
 		chunk := append(bytes.Repeat([]byte("a"), 2048), 0x04)
 		for range 3 {
 			if _, wErr := pty.master.Write(chunk); wErr != nil {

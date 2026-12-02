@@ -26,7 +26,43 @@ git config core.hooksPath .githooks
 
 The pre-commit hook runs the full check below before every commit.
 
-## Commands
+## Signing in and checking uploads
+
+`neutron login` signs in to Proton and saves the session for a profile
+(`--profile`, default `default`). It shows Proton's third-party disclosure,
+then asks for the password, a two-factor code if the account uses one, and the
+mailbox password if the account has two. The session goes to
+`$XDG_STATE_HOME/neutron/<profile>/session.json` (or
+`~/.local/state/neutron/<profile>/session.json`), written atomically with mode
+`0600` in a `0700` directory. Answers can also be piped in, one per line.
+
+```bash
+neutron login --username you@proton.me
+```
+
+`neutron probe` checks that uploads work against the live service before
+neutron touches real data. It creates a `probe-<UTC time>` folder under
+`--dest` and checks, in order, that:
+
+- a tiny file and a 6 MiB file upload;
+- uploading the tiny file again gets a 2500 conflict naming the existing file;
+- a draft left behind on purpose (by stopping every request after the create)
+  is deleted by the next upload of the same name;
+- a draft revision left behind the same way is deleted by the next revision.
+
+It also prints what Proton reports when a new file's name matches a file that
+has a draft revision open, and any `Retry-After` and `x-pm-drive-requirements`
+headers it saw. The files stay in Drive with their SHA-1 digests listed, so you
+can check them with Proton's official CLI and the web app.
+
+```bash
+neutron probe --dest /my-files/neutron-probe
+```
+
+Both commands exit with 4 when signing in fails or the profile has no session,
+and with 5 when Proton asks for a CAPTCHA.
+
+## Development commands
 
 There is no Makefile. The `go` command does the work, and
 `.githooks/pre-commit` is the one place that pins the golangci-lint version.
