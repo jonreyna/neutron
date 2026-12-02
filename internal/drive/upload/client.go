@@ -222,12 +222,3 @@ func positiveOr(v, fallback int) int {
 func blockCount(size int64) int {
 	return int((size + BlockSize - 1) / BlockSize)
 }
-
-// intendedUploadSize coarsens size up to a whole number of blocks, so the
-// draft announces roughly how much will be uploaded without the exact size.
-func intendedUploadSize(size int64) *int64 {
-
-	coarse := int64(blockCount(size)) * BlockSize
-
-	return &coarse
-}
