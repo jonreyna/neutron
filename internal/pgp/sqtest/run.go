@@ -27,8 +27,22 @@ func Run(tb testing.TB, stdin []byte, args ...string) []byte {
 }
 
 // execute runs sq --home=none with args and returns its stdout and
-// stderr.
+// stderr, failing the test if sq exits with an error.
 func execute(tb testing.TB, stdin []byte, args ...string) ([]byte, string) {
+
+	tb.Helper()
+
+	stdout, stderr, err := attempt(tb, stdin, args...)
+	if err != nil {
+		tb.Fatalf("sq %v: %v: %s", args, err, stderr)
+	}
+
+	return stdout, stderr
+}
+
+// attempt runs sq --home=none --batch with args and returns its stdout,
+// its stderr and the error it exited with, if any.
+func attempt(tb testing.TB, stdin []byte, args ...string) ([]byte, string, error) {
 
 	tb.Helper()
 
@@ -38,19 +52,30 @@ func execute(tb testing.TB, stdin []byte, args ...string) ([]byte, string) {
 	}
 
 	// G204: the path comes from LookPath and the arguments from the tests.
-	args = append([]string{"--home=none"}, args...)
+	args = append([]string{"--home=none", "--batch"}, args...)
 	cmd := exec.CommandContext(tb.Context(), path, args...) //nolint:gosec // G204: see above
 	cmd.Stdin = bytes.NewReader(stdin)
 
 	var stdout, stderr bytes.Buffer
 
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err = cmd.Run()
 
-	if err := cmd.Run(); err != nil {
-		tb.Fatalf("sq %v: %v: %s", args, err, stderr.Bytes())
+	return stdout.Bytes(), stderr.String(), err
+}
+
+// tempFile writes data to a new private file in the test's temporary
+// directory and returns its path.
+func tempFile(tb testing.TB, name string, data []byte) string {
+
+	tb.Helper()
+
+	path := filepath.Join(tb.TempDir(), name)
+	if err := os.WriteFile(path, data, keyFileMode); err != nil {
+		tb.Fatal(err)
 	}
 
-	return stdout.Bytes(), stderr.String()
+	return path
 }
 
 // Version returns sq's version line, such as "sq 1.4.1".
@@ -76,16 +101,29 @@ func PacketDump(tb testing.TB, data []byte) string {
 	return string(Run(tb, data, "packet", "dump"))
 }
 
+// PacketDumpLines returns the trimmed, non-empty lines of sq packet
+// dump's description of the binary OpenPGP data, such as "Features:
+// SEIPDv1".
+func PacketDumpLines(tb testing.TB, data []byte) []string {
+
+	tb.Helper()
+
+	var lines []string
+
+	for line := range strings.Lines(PacketDump(tb, data)) {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+
+	return lines
+}
+
 // Decrypt returns the plaintext of the binary message, decrypted by sq
 // with a throwaway secret key, armored or binary.
 func Decrypt(tb testing.TB, key, message []byte) []byte {
 
 	tb.Helper()
 
-	path := filepath.Join(tb.TempDir(), "key.pgp")
-	if err := os.WriteFile(path, key, keyFileMode); err != nil {
-		tb.Fatal(err)
-	}
-
-	return Run(tb, message, "decrypt", "--recipient-file", path)
+	return Run(tb, message, "decrypt", "--recipient-file", tempFile(tb, "key.pgp", key))
 }

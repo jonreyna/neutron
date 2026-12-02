@@ -1,6 +1,9 @@
 package packet
 
-import "math/bits"
+import (
+	"encoding/binary"
+	"math/bits"
+)
 
 // MPI is a multiprecision integer as OpenPGP encodes it (RFC 9580 §3.2):
 // a 2-octet bit count followed by the big-endian magnitude.
@@ -32,4 +35,9 @@ func NewMPI(b []byte) (MPI, error) {
 	}
 
 	return MPI{Bits: n, Bytes: b}, nil
+}
+
+// Append appends the MPI's wire form, its bit count and magnitude, to b.
+func (m *MPI) Append(b []byte) []byte {
+	return append(binary.BigEndian.AppendUint16(b, m.Bits), m.Bytes...)
 }

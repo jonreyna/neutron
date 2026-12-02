@@ -1,0 +1,18 @@
+{
+  "id": "gnupg-decrypt-unsigned",
+  "source": "gpg (GnuPG) 2.4.9: gpg --encrypt --compress-algo none; session key from gpg --show-session-key",
+  "description": "Uncompressed, unsigned message encrypted by GnuPG to the throwaway key",
+  "kind": "decrypt",
+  "inputs": {
+    "key": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3EAAP9F3whwx/GhB9wgaz6phVdhlMMHtFOYLOHyMXlEQ7d4hBBmtCFGMyBU\nZXN0IDxmMy10ZXN0QGV4YW1wbGUuaW52YWxpZD6IkAQTFgoAOBYhBMOM+i4MrJUM\n4ar5FEATSrCMBLeBBQJrD2INAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJ\nEEATSrCMBLeB0pIA/RTU8cBcljqTidtsXbt7oWRxqBB1jaAMtrGItEfi93/dAQDF\nmfFqm3qYT5EZS2ERkG1Mqse2elLQHgF/T5YiVJYMAJxdBGsPYg0SCisGAQQBl1UB\nBQEBB0AXtjOkjpaz7/e44h55GfSBaJRY4JNspIfFpvkmFRW7BQMBCAcAAP9nb8fp\n7MHjvwaURp3LKluEUDFNscjhF89XQ4R+GYzJmBHViHgEGBYKACAWIQTDjPouDKyV\nDOGq+RRAE0qwjAS3gQUCaw9iDQIbDAAKCRBAE0qwjAS3geNnAQDxDTynd4DL9iqq\nHjR6KXOwmTkGS9gg8utwJejt0WYi3AEA8F4WPA21jdFMup4+7Wlj+Xls2lCaUqHa\nK3QwL7n1vAM=\n=5Q0/\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "armored": "-----BEGIN PGP MESSAGE-----\n\nhF4DzVlvfw0kPsASAQdAoRxwUhgdV2ddhbKpRMF0qOduehf3EKoHm6N9u59rkQYw\npG+ditmLphxzLWFOGusdoT7r6vTCONO7Ih1zek7U77nwxcGayP/vJNEXpqWMsRdc\n0kkBAUp4TH72+CUyZduIkgouSZRniiME9l8WapJRdMKk94xACzBiRomZmVrpF7G4\nkzTebinw/BPjdH+jwj4fXqs40zcPdKmo6cu8\n=v5c4\n-----END PGP MESSAGE-----\n",
+    "verifier": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3G0IUYzIFRlc3QgPGYzLXRlc3RAZXhhbXBsZS5pbnZhbGlkPoiQBBMWCgA4\nFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwMFCwkIBwIGFQoJCAsCBBYC\nAwECHgECF4AACgkQQBNKsIwEt4HSkgD9FNTxwFyWOpOJ22xdu3uhZHGoEHWNoAy2\nsYi0R+L3f90BAMWZ8WqbephPkRlLYRGQbUyqx7Z6UtAeAX9PliJUlgwAuDgEaw9i\nDRIKKwYBBAGXVQEFAQEHQBe2M6SOlrPv97jiHnkZ9IFolFjgk2ykh8Wm+SYVFbsF\nAwEIB4h4BBgWCgAgFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwwACgkQ\nQBNKsIwEt4HjZwEA8Q08p3eAy/Yqqh40eilzsJk5BkvYIPLrcCXo7dFmItwBAPBe\nFjwNtY3RTLqePu1pY/l5bNpQmlKh2it0MC+59bwD\n=z/ET\n-----END PGP PUBLIC KEY BLOCK-----\n"
+  },
+  "expected": {
+    "data_hex": "68656C6C6F2C20646563727970740A",
+    "session_key_hex": "CF36E422BC4FBD8326F12CBD1E4CBB5120EC64CDE5773F76EC92C7B23DEC286F",
+    "cipher": 9,
+    "aead": 0,
+    "verification": "unsigned"
+  }
+}

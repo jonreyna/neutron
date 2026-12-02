@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-detached-text-crlf",
+  "source": "gpg (GnuPG) 2.4.9: gnupg-detached-text with the data's line endings changed",
+  "description": "The text signature of gnupg-detached-text over the same data with CR LF line endings",
+  "kind": "detached",
+  "inputs": {
+    "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3G0IUYzIFRlc3QgPGYzLXRlc3RAZXhhbXBsZS5pbnZhbGlkPoiQBBMWCgA4\nFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwMFCwkIBwIGFQoJCAsCBBYC\nAwECHgECF4AACgkQQBNKsIwEt4HSkgD9FNTxwFyWOpOJ22xdu3uhZHGoEHWNoAy2\nsYi0R+L3f90BAMWZ8WqbephPkRlLYRGQbUyqx7Z6UtAeAX9PliJUlgwAuDgEaw9i\nDRIKKwYBBAGXVQEFAQEHQBe2M6SOlrPv97jiHnkZ9IFolFjgk2ykh8Wm+SYVFbsF\nAwEIB4h4BBgWCgAgFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwwACgkQ\nQBNKsIwEt4HjZwEA8Q08p3eAy/Yqqh40eilzsJk5BkvYIPLrcCXo7dFmItwBAPBe\nFjwNtY3RTLqePu1pY/l5bNpQmlKh2it0MC+59bwD\n=z/ET\n-----END PGP PUBLIC KEY BLOCK-----\n",
+    "data": "line one\r\nline two  \r\n",
+    "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEARYKAB0WIQTDjPouDKyVDOGq+RRAE0qwjAS3gQUCaw9ybgAKCRBAE0qwjAS3\ngY0wAP9wD2HUsy39sMfsRs5A7ydwz0YuGzZVBDdDssXbPfb9uAEAi1IKpPTBwJp1\n0gzRQDqt2fKkam6uh4Xtj6C7U5SPGQc=\n=Vn8f\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "signature_type": 1
+  }
+}

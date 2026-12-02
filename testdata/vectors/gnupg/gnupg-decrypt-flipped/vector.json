@@ -1,0 +1,13 @@
+{
+  "id": "gnupg-decrypt-flipped",
+  "source": "gpg (GnuPG) 2.4.9: gnupg-decrypt-signed, fifth octet from the end XORed with 01",
+  "description": "The message of gnupg-decrypt-signed with one octet of its encrypted data changed",
+  "kind": "decrypt",
+  "inputs": {
+    "key": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3EAAP9F3whwx/GhB9wgaz6phVdhlMMHtFOYLOHyMXlEQ7d4hBBmtCFGMyBU\nZXN0IDxmMy10ZXN0QGV4YW1wbGUuaW52YWxpZD6IkAQTFgoAOBYhBMOM+i4MrJUM\n4ar5FEATSrCMBLeBBQJrD2INAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJ\nEEATSrCMBLeB0pIA/RTU8cBcljqTidtsXbt7oWRxqBB1jaAMtrGItEfi93/dAQDF\nmfFqm3qYT5EZS2ERkG1Mqse2elLQHgF/T5YiVJYMAJxdBGsPYg0SCisGAQQBl1UB\nBQEBB0AXtjOkjpaz7/e44h55GfSBaJRY4JNspIfFpvkmFRW7BQMBCAcAAP9nb8fp\n7MHjvwaURp3LKluEUDFNscjhF89XQ4R+GYzJmBHViHgEGBYKACAWIQTDjPouDKyV\nDOGq+RRAE0qwjAS3gQUCaw9iDQIbDAAKCRBAE0qwjAS3geNnAQDxDTynd4DL9iqq\nHjR6KXOwmTkGS9gg8utwJejt0WYi3AEA8F4WPA21jdFMup4+7Wlj+Xls2lCaUqHa\nK3QwL7n1vAM=\n=5Q0/\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "armored": "-----BEGIN PGP MESSAGE-----\n\nhF4DzVlvfw0kPsASAQdAJibf+h1YzuHYbcNK29+rGyk3+tfjxJ5clWJ6JddYGW8w\nzLwI3ZZxHTBHsQRDbCmiiLfOO/MFpAnxqUECuqsEoysas26X4qbgZZvvlhglSC6s\n0sAPAenel3OLnQFSsJ2pX28usgCcw9sE3G9vMdSSicPBDFq9X/3tXceBAR2VQnc6\ng58pZQFaESqv660EEx/h/9GdZ4FnZ9p0hu2luTzvb232FqaPaKN+wirBRYAb3PZS\nxcSKTQcykEub/a2By7oaFaPc8yLfocwj5p2chXJwf3PwmxvmZk4rCSK4CVWY8jWq\nvzywTkBpC0sVF+AUGW8OA9xto1v5A+V8h4cOCZmEKx3c4/WHYMQeqsa4AQoBzssb\neGhxnDWOLkb6Y945bXX7XUMl\n=HI0z\n-----END PGP MESSAGE-----\n"
+  },
+  "expected": {
+    "error": "integrity"
+  }
+}

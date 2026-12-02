@@ -1,0 +1,15 @@
+{
+  "id": "gnupg-detached-binary-crlf",
+  "source": "gpg (GnuPG) 2.4.9: gpg --detach-sign, data line endings changed",
+  "description": "Binary signature by GnuPG over LF data, checked against the same data with CR LF",
+  "kind": "detached",
+  "inputs": {
+    "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3G0IUYzIFRlc3QgPGYzLXRlc3RAZXhhbXBsZS5pbnZhbGlkPoiQBBMWCgA4\nFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwMFCwkIBwIGFQoJCAsCBBYC\nAwECHgECF4AACgkQQBNKsIwEt4HSkgD9FNTxwFyWOpOJ22xdu3uhZHGoEHWNoAy2\nsYi0R+L3f90BAMWZ8WqbephPkRlLYRGQbUyqx7Z6UtAeAX9PliJUlgwAuDgEaw9i\nDRIKKwYBBAGXVQEFAQEHQBe2M6SOlrPv97jiHnkZ9IFolFjgk2ykh8Wm+SYVFbsF\nAwEIB4h4BBgWCgAgFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwwACgkQ\nQBNKsIwEt4HjZwEA8Q08p3eAy/Yqqh40eilzsJk5BkvYIPLrcCXo7dFmItwBAPBe\nFjwNtY3RTLqePu1pY/l5bNpQmlKh2it0MC+59bwD\n=z/ET\n-----END PGP PUBLIC KEY BLOCK-----\n",
+    "data": "line one\r\nline two  \r\n",
+    "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQTDjPouDKyVDOGq+RRAE0qwjAS3gQUCaw9ybgAKCRBAE0qwjAS3\ngfnmAQDTP/ciVAAsO8fcTyVoTj0l+iJqsqd1rHhvgZw1lrFTSgEAwSPpvJnkIiHW\n43VtiN5xQlG6TEYjquum9Ib/pxmr5Q0=\n=7m3V\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "signature_type": 0,
+    "error": "bad signature"
+  }
+}

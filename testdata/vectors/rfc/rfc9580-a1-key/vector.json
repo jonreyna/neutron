@@ -1,0 +1,19 @@
+{
+  "id": "rfc9580-a1-key",
+  "source": "RFC 9580 Appendix A.1",
+  "description": "The v4 Ed25519Legacy sample key: a bare key packet, bound by no self-signature",
+  "kind": "key",
+  "inputs": {
+    "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEU/NfCxYJKwYBBAHaRw8BAQdAPwmJlL3ZFu1AUxl5NOSofIBzOhKA1i+AEJku\nQ+47JAY=\n-----END PGP PUBLIC KEY BLOCK-----\n"
+  },
+  "expected": {
+    "primary": {
+      "fingerprint": "C959BDBAFA32A2F89A153B678CFDE12197965A9A",
+      "version": 4,
+      "algorithm": 22,
+      "valid": false
+    },
+    "user_ids": [],
+    "subkeys": []
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "gnupg-cleartext",
+  "source": "gpg (GnuPG) 2.4.9: gpg --clearsign; text from gpg --decrypt",
+  "description": "Cleartext signed by GnuPG: a dashed line, trailing spaces and a From line",
+  "kind": "cleartext",
+  "inputs": {
+    "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmDMEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3G0IUYzIFRlc3QgPGYzLXRlc3RAZXhhbXBsZS5pbnZhbGlkPoiQBBMWCgA4\nFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwMFCwkIBwIGFQoJCAsCBBYC\nAwECHgECF4AACgkQQBNKsIwEt4HSkgD9FNTxwFyWOpOJ22xdu3uhZHGoEHWNoAy2\nsYi0R+L3f90BAMWZ8WqbephPkRlLYRGQbUyqx7Z6UtAeAX9PliJUlgwAuDgEaw9i\nDRIKKwYBBAGXVQEFAQEHQBe2M6SOlrPv97jiHnkZ9IFolFjgk2ykh8Wm+SYVFbsF\nAwEIB4h4BBgWCgAgFiEEw4z6LgyslQzhqvkUQBNKsIwEt4EFAmsPYg0CGwwACgkQ\nQBNKsIwEt4HjZwEA8Q08p3eAy/Yqqh40eilzsJk5BkvYIPLrcCXo7dFmItwBAPBe\nFjwNtY3RTLqePu1pY/l5bNpQmlKh2it0MC+59bwD\n=z/ET\n-----END PGP PUBLIC KEY BLOCK-----\n",
+    "cleartext": "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\nHello, cleartext.\n- - a dashed line\ntrailing spaces   \n- From the start\n\n-----BEGIN PGP SIGNATURE-----\n\niHUEARYKAB0WIQTDjPouDKyVDOGq+RRAE0qwjAS3gQUCaw9ybgAKCRBAE0qwjAS3\ngbYpAQCPD+qZD2g4YDZ8EiJgX72AdVOdZv0kMthR73YwpKqgywD/ZUbu1LyJR/MP\nXD8XpIvinocwP8HjoSq+paH0jFVmcQI=\n=/lel\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "text": "Hello, cleartext.\n- a dashed line\ntrailing spaces\nFrom the start\n"
+  }
+}
