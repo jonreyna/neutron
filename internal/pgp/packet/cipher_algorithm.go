@@ -1,6 +1,10 @@
 package packet
 
-import "fmt"
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"fmt"
+)
 
 // CipherAlgorithm is a symmetric key algorithm ID (RFC 9580 §9.3).
 type CipherAlgorithm uint8
@@ -86,5 +90,54 @@ func (c CipherAlgorithm) BlockSize() int {
 		return 0
 	default:
 		return 0
+	}
+}
+
+// KeySize returns the cipher's key size in octets, or 0 for
+// [CipherPlaintext] and unknown values.
+func (c CipherAlgorithm) KeySize() int {
+
+	const (
+		key128 = 16
+		key192 = 24
+		key256 = 32
+	)
+
+	switch c {
+	case CipherIDEA, CipherCAST5, CipherBlowfish, CipherAES128, CipherCamellia128:
+		return key128
+	case CipherTripleDES, CipherAES192, CipherCamellia192:
+		return key192
+	case CipherAES256, CipherTwofish, CipherCamellia256:
+		return key256
+	case CipherPlaintext:
+		return 0
+	default:
+		return 0
+	}
+}
+
+// NewBlock returns the block cipher c keyed with key. Only the AES
+// ciphers are supported; the others return [ErrUnsupported]. A key of the
+// wrong size returns [ErrMalformed].
+func (c CipherAlgorithm) NewBlock(key []byte) (cipher.Block, error) {
+
+	switch c {
+	case CipherAES128, CipherAES192, CipherAES256:
+		if len(key) != c.KeySize() {
+			return nil, fmt.Errorf("%w: %d-octet key for %s", ErrMalformed, len(key), c)
+		}
+
+		block, err := aes.NewCipher(key)
+		if err != nil {
+			return nil, fmt.Errorf("%s key: %w", c, err)
+		}
+
+		return block, nil
+	case CipherPlaintext, CipherIDEA, CipherTripleDES, CipherCAST5, CipherBlowfish, CipherTwofish,
+		CipherCamellia128, CipherCamellia192, CipherCamellia256:
+		return nil, fmt.Errorf("%w: cipher %s", ErrUnsupported, c)
+	default:
+		return nil, fmt.Errorf("%w: cipher %s", ErrUnsupported, c)
 	}
 }

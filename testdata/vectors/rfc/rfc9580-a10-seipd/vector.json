@@ -1,0 +1,15 @@
+{
+  "id": "rfc9580-a10-seipd",
+  "source": "RFC 9580 Appendix A.10.2 to A.10.4",
+  "description": "v2 SEIPD of the AEAD-OCB sample, decrypted with its session key",
+  "kind": "seipd",
+  "inputs": {
+    "armored": "-----BEGIN PGP MESSAGE-----\n\nwz8GHQcCCwMIVqKY0vXjZFP/z8xcEWZO2520JZDX3EawckG2EsOBLP/76gDyNHsl\nZBEj+IeuYNT9YU4IN9gZ02zSaQIHAgYgpmH3MfyaMDK1YjMmAn46XY21dI6+/wsM\nWRDQns3WQf+f04VidYA1vEl1TOG/P/+n2tCjuBBPUTPPQqQQCoPu9MobSAGohGv0\nK82nyM6dZeIS8wHLzZj9yt5pSod61CRzI/boVw==\n-----END PGP MESSAGE-----\n",
+    "session_key_hex": "28E79AB82397D3C63DE24AC217D7B791"
+  },
+  "expected": {
+    "version": 2,
+    "cipher": 7,
+    "error": "unsupported"
+  }
+}

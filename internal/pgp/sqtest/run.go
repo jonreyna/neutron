@@ -4,10 +4,15 @@ package sqtest
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+// keyFileMode keeps a key file sq reads private to the user.
+const keyFileMode = 0o600
 
 // Run runs sq --home=none with args, feeding it stdin, and returns what
 // it wrote to stdout. It fails the test if sq isn't installed or exits
@@ -69,4 +74,18 @@ func PacketDump(tb testing.TB, data []byte) string {
 	tb.Helper()
 
 	return string(Run(tb, data, "packet", "dump"))
+}
+
+// Decrypt returns the plaintext of the binary message, decrypted by sq
+// with a throwaway secret key, armored or binary.
+func Decrypt(tb testing.TB, key, message []byte) []byte {
+
+	tb.Helper()
+
+	path := filepath.Join(tb.TempDir(), "key.pgp")
+	if err := os.WriteFile(path, key, keyFileMode); err != nil {
+		tb.Fatal(err)
+	}
+
+	return Run(tb, message, "decrypt", "--recipient-file", path)
 }

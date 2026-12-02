@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-s2k-simple-sha1-aes128",
+  "source": "gpg (GnuPG) 2.4.9: gpg --symmetric --s2k-mode 0 --s2k-digest-algo SHA1 --cipher-algo AES128",
+  "description": "Simple S2K; the key from a v4 SKESK without an encrypted session key",
+  "kind": "s2k",
+  "inputs": {
+    "passphrase": "correct horse",
+    "specifier_hex": "0002",
+    "key_size": 16
+  },
+  "expected": {
+    "key_hex": "2F9E53523B62ABC141A2B4D6019D23CB"
+  }
+}

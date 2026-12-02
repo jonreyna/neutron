@@ -1,0 +1,14 @@
+{
+  "id": "rfc9580-a10-s2k",
+  "source": "RFC 9580 Appendix A.10.1 and A.10.2",
+  "description": "Iterated and Salted S2K (SHA2-256) of the AEAD-OCB sample's v6 SKESK",
+  "kind": "s2k",
+  "inputs": {
+    "passphrase": "password",
+    "specifier_hex": "030856A298D2F5E36453FF",
+    "key_size": 16
+  },
+  "expected": {
+    "key_hex": "E80DE243A362D93B9DC607EDE96A7356"
+  }
+}

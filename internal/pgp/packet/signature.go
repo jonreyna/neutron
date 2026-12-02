@@ -31,8 +31,14 @@ type Signature struct {
 	Material []byte
 }
 
-// hashPrefixSize is the size of a signature's left 16 bits of the hash.
-const hashPrefixSize = 2
+// Signature field sizes and markers.
+const (
+	// hashPrefixSize is the size of a signature's left 16 bits of the
+	// hash.
+	hashPrefixSize = 2
+	// trailerMarker follows the version in the hash trailer.
+	trailerMarker = 0xFF
+)
 
 // parseSignature parses a Signature packet body.
 func parseSignature(body []byte) (*Signature, error) {
@@ -128,6 +134,39 @@ func (s *Signature) AppendBody(b []byte) ([]byte, error) {
 	}
 
 	return append(b, s.Material...), nil
+}
+
+// AppendHashTrailer appends what a signature hashes after the signed
+// data (RFC 9580 §5.2.4): the version, type, algorithm, hash and hashed
+// subpackets, then the version, 0xFF and the 4-octet length of those
+// fields. A v6 signature also hashes its salt, before the data; that is
+// the caller's job.
+func (s *Signature) AppendHashTrailer(b []byte) ([]byte, error) {
+
+	if s.Version != version4 && s.Version != version6 {
+		return nil, fmt.Errorf("%w: signature version %d", ErrUnsupported, s.Version)
+	}
+
+	start := len(b)
+	b = append(b, s.Version, byte(s.Type), byte(s.Algorithm), byte(s.Hash))
+
+	area, err := appendSubpackets(nil, s.Hashed)
+	if err != nil {
+		return nil, err
+	}
+
+	if b, err = s.appendAreaLength(b, len(area)); err != nil {
+		return nil, err
+	}
+
+	b = append(b, area...)
+
+	n, err := narrow[uint32](len(b)-start, "hashed signature fields")
+	if err != nil {
+		return nil, err
+	}
+
+	return binary.BigEndian.AppendUint32(append(b, s.Version, trailerMarker), n), nil
 }
 
 // MPIs splits Material into MPIs for the algorithms that encode their

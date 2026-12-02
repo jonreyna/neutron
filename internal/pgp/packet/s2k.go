@@ -81,6 +81,20 @@ func readS2K(c *cursor) S2K {
 	return s
 }
 
+// ParseS2K parses the S2K Specifier at the start of data and returns it
+// with its length in octets.
+func ParseS2K(data []byte) (S2K, int, error) {
+
+	c := newCursor(data)
+	s := readS2K(c)
+
+	if c.err != nil {
+		return S2K{}, 0, c.err
+	}
+
+	return s, c.off, nil
+}
+
 // OctetCount decodes Count: the number of octets Iterated and Salted S2K
 // hashes (RFC 9580 §3.7.1.3).
 func (s *S2K) OctetCount() int {

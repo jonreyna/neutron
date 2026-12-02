@@ -1,0 +1,15 @@
+{
+  "id": "sq-seipd1-aes256",
+  "source": "sq 1.4.1: sq encrypt; plaintext from sq packet decrypt --session-key",
+  "description": "v1 SEIPD written by sq, decrypted with its session key",
+  "kind": "seipd",
+  "inputs": {
+    "armored": "-----BEGIN PGP MESSAGE-----\n\nwV4DzVlvfw0kPsASAQdAXUPXHN/Q5aZBV0cGZRguywySaYR7408GXoUTHv1Ycl4w\nEHqrPdASKblwb9NEZR78ZNm+aB8K/OBbzYDNoSV99Mf0425nKN4Gr2+KOkUClSFn\n0jsBuPCvRBIM4j7kYA3b/R09pa6gn0at6ymTAdvhv2YmV7f7FAELVTOoKC4gtz9s\nzQDK+T7XqaGYBUIwjw==\n=C0bF\n-----END PGP MESSAGE-----\n",
+    "session_key_hex": "AA47D9C570D0340AB77E2333773171A84B6537ABC30B9B81D1919029CD0D55D1"
+  },
+  "expected": {
+    "version": 1,
+    "cipher": 9,
+    "plaintext_hex": "CB1062000000000068656C6C6F2C2073710A"
+  }
+}

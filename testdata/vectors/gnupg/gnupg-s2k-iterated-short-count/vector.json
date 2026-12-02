@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-s2k-iterated-short-count",
+  "source": "gpg (GnuPG) 2.4.9: gpg --symmetric --s2k-mode 3 --s2k-digest-algo SHA256 --cipher-algo AES256",
+  "description": "count below the salt plus passphrase, which is hashed once in full; the key from a v4 SKESK without an encrypted session key",
+  "kind": "s2k",
+  "inputs": {
+    "passphrase": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "specifier_hex": "0308649F61076AE736EDFC",
+    "key_size": 32
+  },
+  "expected": {
+    "key_hex": "E83ED8CE509071B6CCD85E4F8128C461D34A17A1B636920670DB60F631BACA49"
+  }
+}

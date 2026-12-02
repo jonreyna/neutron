@@ -1,0 +1,13 @@
+{
+  "id": "rfc3394-43-key-wrap",
+  "source": "RFC 3394 \u00a74.3",
+  "description": "AES key wrap of 128 bits with a 256-bit KEK",
+  "kind": "key-wrap",
+  "inputs": {
+    "kek_hex": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
+    "key_data_hex": "00112233445566778899AABBCCDDEEFF"
+  },
+  "expected": {
+    "wrapped_hex": "64E8C3F9CE0F5BA263E9777905818A2A93C8191E7D6E8AE7"
+  }
+}

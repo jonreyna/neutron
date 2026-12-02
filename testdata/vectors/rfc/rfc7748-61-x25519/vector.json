@@ -1,0 +1,13 @@
+{
+  "id": "rfc7748-61-x25519",
+  "source": "RFC 7748 \u00a76.1",
+  "description": "X25519 shared secret of Alice's private key and Bob's public key",
+  "kind": "x25519",
+  "inputs": {
+    "private_native_hex": "77076D0A7318A57D3C16C17251B26645DF4C2F87EBC0992AB177FBA51DB92C2A",
+    "public_native_hex": "DE9EDB7D7B7DC1B4D35B61C2ECE435373F8343C85B78674DADFC7E146F882B4F"
+  },
+  "expected": {
+    "shared_hex": "4A5D9D5BA4CE2DE1728E3BF480350F25E07E21C947D19E3376F09B3C1E161742"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "rfc9580-a11-seipd",
+  "source": "RFC 9580 Appendix A.11.2 to A.11.4",
+  "description": "v2 SEIPD of the AEAD-GCM sample, decrypted with its session key",
+  "kind": "seipd",
+  "inputs": {
+    "armored": "-----BEGIN PGP MESSAGE-----\n\nwzwGGgcDCwMI6dOXhbIHAAj/tC58SD70iERXyzcmubPbn/d25fTZpAlS4kRymIUa\nv/91Jt8t1VRBdXmneZ/SaQIHAwb8uUSQvLmLvcnRBsYJAmaUD3LontwhtVlrFXax\nAe0Pn/xvxtZbv9JNzQeQlm5tHoWjAFN4TLHYtqBpnvEhVaeyrWJYUxtXZR/Xd3kS\n+pXjXZtAIW9ppMJI2yj/QzHxYykHOZ5v+Q==\n-----END PGP MESSAGE-----\n",
+    "session_key_hex": "1936FC8568980274BB900D8319360C77"
+  },
+  "expected": {
+    "version": 2,
+    "cipher": 7,
+    "message_key_hex": "EA1438803CB8A47740CE9B54C338778D",
+    "iv_hex": "4D2BDC2B",
+    "plaintext_hex": "CB1362000000000048656C6C6F2C20776F726C6421D50E1CE2269A9EDDEF81032172B7ED7C"
+  }
+}

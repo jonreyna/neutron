@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-s2k-salted-sha256-aes192",
+  "source": "gpg (GnuPG) 2.4.9: gpg --symmetric --s2k-mode 1 --s2k-digest-algo SHA256 --cipher-algo AES192",
+  "description": "Salted S2K; the key from a v4 SKESK without an encrypted session key",
+  "kind": "s2k",
+  "inputs": {
+    "passphrase": "correct horse",
+    "specifier_hex": "0108A3665FA71797CA9B",
+    "key_size": 24
+  },
+  "expected": {
+    "key_hex": "5AA2E8B879B8E704C1A22575922F4543F9344B34F1DDFD3E"
+  }
+}

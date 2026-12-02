@@ -1,0 +1,16 @@
+{
+  "id": "rfc9580-a2-eddsa-legacy",
+  "source": "RFC 9580 Appendix A.1 and A.2",
+  "description": "v4 Ed25519Legacy signature over \"OpenPGP\" by the sample key",
+  "kind": "eddsa-legacy",
+  "inputs": {
+    "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEU/NfCxYJKwYBBAHaRw8BAQdAPwmJlL3ZFu1AUxl5NOSofIBzOhKA1i+AEJku\nQ+47JAY=\n-----END PGP PUBLIC KEY BLOCK-----\n",
+    "data": "OpenPGP",
+    "signature": "-----BEGIN PGP SIGNATURE-----\n\niF4EABYIAAYFAlX5X5UACgkQjP3hIZeWWpr2IgD/VvkMypjiECY3vZg/2xbBMd/S\nftgr9N3lYG4NdWrtM2YBANCcT6EVJ/A44PV/IgHYLy6iyQMyZfps60iehUuuYbQE\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "hashed_hex": "4F70656E504750040016080006050255F95F9504FF0000000C",
+    "digest_hex": "F6220A3F757814F4C2176FFBB68B00249CD4CCDC059C4B34AD871F30B1740280",
+    "valid": true
+  }
+}

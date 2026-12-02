@@ -120,6 +120,7 @@ linters:
         - (*strings.Builder).WriteByte
         - (*strings.Builder).WriteRune
         - (*strings.Builder).WriteString
+        - (hash.Hash).Write
     errorlint:
       errorf: true
       errorf-multi: true
@@ -350,7 +351,7 @@ linters:
       # Table-driven tests are long by design, repeat literals across cases on
       # purpose, and their per-case closures inflate complexity counts.
       - path: _test\.go
-        linters: [funlen, dupl, lll, goconst, cyclop, gocognit, maintidx]
+        linters: [funlen, dupl, lll, goconst, cyclop, gocyclo, gocognit, maintidx]
       # Tests read files under t.TempDir() and testdata by design.
       - path: _test\.go
         linters: [gosec]

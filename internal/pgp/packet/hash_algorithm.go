@@ -1,6 +1,13 @@
 package packet
 
-import "fmt"
+import (
+	"crypto/sha1" //nolint:gosec // G505: RFC 9580 keeps SHA-1 for v4 fingerprints, the MDC and old S2K
+	"crypto/sha256"
+	"crypto/sha3"
+	"crypto/sha512"
+	"fmt"
+	"hash"
+)
 
 // HashAlgorithm is a hash algorithm ID (RFC 9580 §9.5).
 type HashAlgorithm uint8
@@ -52,5 +59,33 @@ func (h HashAlgorithm) String() string {
 		return "SHA3-512"
 	default:
 		return fmt.Sprintf("HashAlgorithm(%d)", uint8(h))
+	}
+}
+
+// New returns a new [hash.Hash] computing h. It returns [ErrUnsupported]
+// for MD5, RIPEMD-160 and unknown values. SHA-1 is allowed here because
+// old S2K specifiers use it; whether a signature may use it is the
+// caller's policy.
+func (h HashAlgorithm) New() (hash.Hash, error) {
+
+	switch h {
+	case HashSHA1:
+		return sha1.New(), nil //nolint:gosec // G401: RFC 9580 §3.7.1 allows SHA-1 in S2K, which old keys use
+	case HashSHA256:
+		return sha256.New(), nil
+	case HashSHA384:
+		return sha512.New384(), nil
+	case HashSHA512:
+		return sha512.New(), nil
+	case HashSHA224:
+		return sha256.New224(), nil
+	case HashSHA3256:
+		return sha3.New256(), nil
+	case HashSHA3512:
+		return sha3.New512(), nil
+	case HashMD5, HashRIPEMD160:
+		return nil, fmt.Errorf("%w: hash %s", ErrUnsupported, h)
+	default:
+		return nil, fmt.Errorf("%w: hash %s", ErrUnsupported, h)
 	}
 }

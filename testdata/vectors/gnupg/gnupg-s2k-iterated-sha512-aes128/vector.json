@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-s2k-iterated-sha512-aes128",
+  "source": "gpg (GnuPG) 2.4.9: gpg --symmetric --s2k-mode 3 --s2k-digest-algo SHA512 --cipher-algo AES128",
+  "description": "the largest count GnuPG writes; the key from a v4 SKESK without an encrypted session key",
+  "kind": "s2k",
+  "inputs": {
+    "passphrase": "correct horse",
+    "specifier_hex": "030AFEBCF8692BE66F70FF",
+    "key_size": 16
+  },
+  "expected": {
+    "key_hex": "5344FE88CB656710CB3C78A3FFB718A8"
+  }
+}

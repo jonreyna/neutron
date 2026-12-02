@@ -1,0 +1,15 @@
+{
+  "id": "gnupg-seipd1-aes192",
+  "source": "gpg (GnuPG) 2.4.9: gpg --symmetric --cipher-algo AES192; plaintext from sq 1.4.1 (sq packet decrypt --session-key)",
+  "description": "v1 SEIPD with AES192, decrypted with its session key",
+  "kind": "seipd",
+  "inputs": {
+    "armored": "-----BEGIN PGP MESSAGE-----\n\njAwECAEIo2ZfpxeXypvSRQFnP/9Pw3EErpx86mpYZO6ZSzmsb//sI/fEoizgz6D2\nLoIpDfC13Aj2RD5XsiNsyysm5GpHnXXsU5RF8KKxIuSwNSu+hg==\n=Nmza\n-----END PGP MESSAGE-----\n",
+    "session_key_hex": "5AA2E8B879B8E704C1A22575922F4543F9344B34F1DDFD3E"
+  },
+  "expected": {
+    "version": 1,
+    "cipher": 8,
+    "plaintext_hex": "AC1A6209706C61696E2E7478746B0F632D68656C6C6F2C2073326B0A"
+  }
+}

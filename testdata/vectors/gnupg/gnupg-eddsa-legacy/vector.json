@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-eddsa-legacy",
+  "source": "gpg (GnuPG) 2.4.9: gpg --detach-sign with a throwaway key",
+  "description": "Detached binary signature by a throwaway v4 Ed25519Legacy key",
+  "kind": "eddsa-legacy",
+  "inputs": {
+    "key": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlFgEaw9iDRYJKwYBBAHaRw8BAQdA4w1fwexpTczv44njIUARqq06tVqz4Y3NJiOC\nWTLii3EAAP9F3whwx/GhB9wgaz6phVdhlMMHtFOYLOHyMXlEQ7d4hBBmtCFGMyBU\nZXN0IDxmMy10ZXN0QGV4YW1wbGUuaW52YWxpZD6IkAQTFgoAOBYhBMOM+i4MrJUM\n4ar5FEATSrCMBLeBBQJrD2INAhsDBQsJCAcCBhUKCQgLAgQWAgMBAh4BAheAAAoJ\nEEATSrCMBLeB0pIA/RTU8cBcljqTidtsXbt7oWRxqBB1jaAMtrGItEfi93/dAQDF\nmfFqm3qYT5EZS2ERkG1Mqse2elLQHgF/T5YiVJYMAJxdBGsPYg0SCisGAQQBl1UB\nBQEBB0AXtjOkjpaz7/e44h55GfSBaJRY4JNspIfFpvkmFRW7BQMBCAcAAP9nb8fp\n7MHjvwaURp3LKluEUDFNscjhF89XQ4R+GYzJmBHViHgEGBYKACAWIQTDjPouDKyV\nDOGq+RRAE0qwjAS3gQUCaw9iDQIbDAAKCRBAE0qwjAS3geNnAQDxDTynd4DL9iqq\nHjR6KXOwmTkGS9gg8utwJejt0WYi3AEA8F4WPA21jdFMup4+7Wlj+Xls2lCaUqHa\nK3QwL7n1vAM=\n=5Q0/\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "data": "hello, eddsa\n",
+    "signature": "-----BEGIN PGP SIGNATURE-----\n\niHUEABYKAB0WIQTDjPouDKyVDOGq+RRAE0qwjAS3gQUCaw9jLQAKCRBAE0qwjAS3\ngeaAAQC8e1QYWIBs6mhULHx2QCY1JLou1nqmdsexYjgdjP9aPQEA3HgnBDxWOpn1\nWeK/FXJ69342bd0JeZEynZNINwkXiQM=\n=vNyh\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "valid": true
+  }
+}

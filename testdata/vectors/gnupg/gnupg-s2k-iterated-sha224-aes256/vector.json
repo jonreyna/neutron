@@ -1,0 +1,14 @@
+{
+  "id": "gnupg-s2k-iterated-sha224-aes256",
+  "source": "gpg (GnuPG) 2.4.9: gpg --symmetric --s2k-mode 3 --s2k-digest-algo SHA224 --cipher-algo AES256",
+  "description": "two SHA2-224 contexts; the key from a v4 SKESK without an encrypted session key",
+  "kind": "s2k",
+  "inputs": {
+    "passphrase": "correct horse",
+    "specifier_hex": "030B12E0C054BB0EC120A0",
+    "key_size": 32
+  },
+  "expected": {
+    "key_hex": "C0818714FCF1C9B8D7C32DBB1F94C31ABDB0412D7ABEAE15BD9893C179ADFFB9"
+  }
+}
