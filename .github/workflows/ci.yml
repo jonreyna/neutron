@@ -139,8 +139,10 @@ jobs:
           go-version-file: go.mod
       - id: list
         run: |
+          # grep exits 1 for a package with no fuzz targets, which pipefail
+          # would turn into a failed step.
           targets=$(for pkg in $(go list ./...); do
-            go test -list '^Fuzz' "$pkg" | grep '^Fuzz' | sed "s|^|$pkg |"
+            go test -list '^Fuzz' "$pkg" | { grep '^Fuzz' || true; } | sed "s|^|$pkg |"
           done | jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ")
             | {pkg: .[0], dir: (.[0] | sub("^github.com/jonreyna/proton/"; "")), target: .[1]})')
           echo "matrix=$targets" >> "$GITHUB_OUTPUT"
