@@ -1,0 +1,14 @@
+{
+  "id": "go-srp-key-passphrase-2",
+  "source": "ProtonMail/go-srp (hash_test.go) and rclone/go-proton-api (salt_types.go SaltForKey)",
+  "description": "Derive 60-byte mailbox password and 31-byte key passphrase from 16-byte key salt (/.3KXCwRnsrxURMGxN7.R.)",
+  "kind": "key-passphrase",
+  "inputs": {
+    "password": "test!!!",
+    "salt_base64": "BA5MZEyTputzWTOIzP9ATA=="
+  },
+  "expected": {
+    "mailbox_password": "$2y$10$/.3KXCwRnsrxURMGxN7.R.GLpVq0zyBbI9wgS0wB2U/g2btx1RYoy",
+    "key_passphrase": "GLpVq0zyBbI9wgS0wB2U/g2btx1RYoy"
+  }
+}

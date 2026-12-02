@@ -1,0 +1,13 @@
+{
+  "id": "go-srp-bcrypt-1",
+  "source": "ProtonMail/go-srp (hash_test.go)",
+  "description": "Proton $2y$10$ bcrypt hash vector 1",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "74657374212121",
+    "setting": "$2y$10$PTTsDBs/mlLnSk6VmtFghe"
+  },
+  "expected": {
+    "hash": "$2y$10$PTTsDBs/mlLnSk6VmtFgheNSiK/lSwtJsrBLLDK3kZYI7193nInqy"
+  }
+}

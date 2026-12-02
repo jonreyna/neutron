@@ -1,0 +1,13 @@
+{
+  "id": "openbsd-bcrypt-symbols-10",
+  "source": "OpenBSD / Damien Miller bcrypt test vectors",
+  "description": "Symbols and spaces at cost 10 ($2a$)",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "7E21402324255E262A28292020202020207E21402324255E262A2829504E42465244",
+    "setting": "$2a$10$LgfYWkbzEvQ4JakH7rOvHe"
+  },
+  "expected": {
+    "hash": "$2a$10$LgfYWkbzEvQ4JakH7rOvHe0y8pHKF9OaFgwUZ2q7W2FFZmZzJYlfS"
+  }
+}

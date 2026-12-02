@@ -1,0 +1,13 @@
+{
+  "id": "openwall-bcrypt-2a-pattern",
+  "source": "Openwall crypt_blowfish / John the Ripper (BF_common.c)",
+  "description": "Short pattern U*U*U at cost 5 ($2a$)",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "552A552A55",
+    "setting": "$2a$05$XXXXXXXXXXXXXXXXXXXXXO"
+  },
+  "expected": {
+    "hash": "$2a$05$XXXXXXXXXXXXXXXXXXXXXOAcXxm9kjPGEMsLznoKqmqw7tc8WCx4a"
+  }
+}

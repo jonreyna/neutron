@@ -1,0 +1,13 @@
+{
+  "id": "openwall-bcrypt-72-highbit",
+  "source": "Openwall crypt_blowfish / John the Ripper (BF_common.c)",
+  "description": "Password over 72 0xaa bytes ignores trailing bytes and handles high bits",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6368617273206166746572203732206172652069676E6F72656420617320757375616C",
+    "setting": "$2a$05$/OK.fbVrR/bpIqNJ5ianF."
+  },
+  "expected": {
+    "hash": "$2a$05$/OK.fbVrR/bpIqNJ5ianF.swQOIzjOiJ9GHEPuhEkvqrUyvWhEMx6"
+  }
+}
