@@ -17,6 +17,10 @@ type Literal struct {
 	Data []byte
 }
 
+// literalFieldsSize is the size of a Literal Data body before the file
+// name and data: the format, file name length and date octets.
+const literalFieldsSize = 1 + 1 + 4
+
 // parseLiteral parses a Literal Data packet body.
 func parseLiteral(body []byte) (*Literal, error) {
 
@@ -50,3 +54,6 @@ func (l *Literal) AppendBody(b []byte) ([]byte, error) {
 
 	return append(b, l.Data...), nil
 }
+
+// bodyLen returns the length of the packet body.
+func (l *Literal) bodyLen() int { return literalFieldsSize + len(l.FileName) + len(l.Data) }

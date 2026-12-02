@@ -31,6 +31,9 @@ const (
 // packet, with One-Pass Signature and Signature packets around it when
 // e.Signer is set, all compressed when e.Compression is set. Randomness
 // comes from rand, which should be [crypto/rand.Reader].
+//
+// The message is written into one buffer, sized once, and data is copied
+// only into it, where it is encrypted in place.
 func Encrypt(rand io.Reader, data []byte, e *Encryption) ([]byte, error) {
 
 	sk, err := e.sessionKey(rand)
@@ -51,12 +54,7 @@ func Encrypt(rand io.Reader, data []byte, e *Encryption) ([]byte, error) {
 		}
 	}
 
-	seipd, err := seal(rand, sk, inner)
-	if err != nil {
-		return nil, err
-	}
-
-	return appendPacket(out, seipd)
+	return appendSEIPD(out, rand, sk, inner)
 }
 
 // appendPKESK appends the PKESK packet that encrypts sk to recipient's
@@ -76,34 +74,45 @@ func appendPKESK(b []byte, rand io.Reader, sk *SessionKey, recipient *Key, now t
 	return appendPacket(b, p)
 }
 
-// innerPackets returns the packets the SEIPD packet encrypts: the
-// literal data, signed and compressed as e says.
-func innerPackets(data []byte, e *Encryption) ([]byte, error) {
+// innerPackets returns the packets the SEIPD packet encrypts, as parts
+// to concatenate: the literal data, signed and compressed as e says.
+// Uncompressed, data is one of the parts, not a copy.
+func innerPackets(data []byte, e *Encryption) ([][]byte, error) {
 
-	b, err := literalPackets(data, e)
+	parts, err := literalPackets(data, e)
 	if err != nil {
 		return nil, err
 	}
 
 	if e.Compression == packet.CompressionUncompressed {
-		return b, nil
+		return parts, nil
 	}
 
-	compressed, err := deflate.Compress(e.Compression, b)
+	compressed, err := deflate.Compress(e.Compression, parts...)
 	if err != nil {
 		return nil, fmt.Errorf("compress message: %w", err)
 	}
 
-	return appendPacket(nil, &packet.Compressed{Algorithm: e.Compression, Data: compressed})
+	b, err := appendPacket(nil, &packet.Compressed{Algorithm: e.Compression, Data: compressed})
+	if err != nil {
+		return nil, err
+	}
+
+	return [][]byte{b}, nil
 }
 
 // literalPackets returns the Literal Data packet for data, between a
-// One-Pass Signature packet and a Signature packet when e.Signer is set.
-func literalPackets(data []byte, e *Encryption) ([]byte, error) {
+// One-Pass Signature packet and a Signature packet when e.Signer is set,
+// as parts to concatenate. data itself is one of the parts.
+func literalPackets(data []byte, e *Encryption) ([][]byte, error) {
 
-	lit := &packet.Literal{Format: e.literalFormat(), Data: data}
 	if e.Signer == nil {
-		return appendPacket(nil, lit)
+		head, err := appendLiteralHeader(nil, e.literalFormat(), len(data))
+		if err != nil {
+			return nil, err
+		}
+
+		return [][]byte{head, data}, nil
 	}
 
 	c, err := e.Signer.SigningKey(e.Time)
@@ -116,43 +125,66 @@ func literalPackets(data []byte, e *Encryption) ([]byte, error) {
 		return nil, err
 	}
 
-	ops := &packet.OnePassSignature{
+	head, err := appendPacket(nil, &packet.OnePassSignature{
 		Version:   opsV3,
 		Type:      sig.Type,
 		Hash:      sig.Hash,
 		Algorithm: sig.Algorithm,
 		KeyID:     c.KeyID(),
 		Nested:    opsLast,
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	var b []byte
-
-	for _, p := range []packet.Interface{ops, lit, sig} {
-		if b, err = appendPacket(b, p); err != nil {
-			return nil, err
-		}
+	if head, err = appendLiteralHeader(head, e.literalFormat(), len(data)); err != nil {
+		return nil, err
 	}
 
-	return b, nil
+	tail, err := appendPacket(nil, sig)
+	if err != nil {
+		return nil, err
+	}
+
+	return [][]byte{head, data, tail}, nil
 }
 
-// seal encrypts the inner packets with sk into a v1 SEIPD packet, or a
-// v2 one if sk has an AEAD mode.
-func seal(rand io.Reader, sk *SessionKey, inner []byte) (*packet.SEIPD, error) {
+// appendLiteralHeader appends what precedes n octets of data in a Literal
+// Data packet in format with no file name or date: the packet header and
+// the body fields before the data. The caller follows it with the data.
+func appendLiteralHeader(b []byte, format byte, n int) ([]byte, error) {
+
+	lit := &packet.Literal{Format: format}
+
+	fields, err := lit.AppendBody(nil)
+	if err != nil {
+		return nil, fmt.Errorf("write %s packet: %w", lit.Tag(), err)
+	}
+
+	if b, err = packet.AppendHeader(b, lit.Tag(), len(fields)+n); err != nil {
+		return nil, fmt.Errorf("write %s packet: %w", lit.Tag(), err)
+	}
+
+	return append(b, fields...), nil
+}
+
+// appendSEIPD appends the SEIPD packet that encrypts the concatenation of
+// the inner parts with sk: v1, or v2 if sk has an AEAD mode.
+func appendSEIPD(b []byte, rand io.Reader, sk *SessionKey, inner [][]byte) ([]byte, error) {
 
 	if sk.AEAD == noAEAD {
-		data, err := cfb.Seal(rand, sk.Cipher, sk.Key, inner)
+		out, err := cfb.AppendSeal(b, rand, sk.Cipher, sk.Key, inner...)
 		if err != nil {
 			return nil, fmt.Errorf("seal v1 SEIPD: %w", err)
 		}
 
-		return &packet.SEIPD{Version: seipdV1, Data: data}, nil
+		return out, nil
 	}
 
-	p, err := aead.Seal(rand, sk.Cipher, sk.AEAD, aeadChunkSize, sk.Key, inner)
+	out, err := aead.AppendSeal(b, rand, sk.Cipher, sk.AEAD, aeadChunkSize, sk.Key, inner...)
 	if err != nil {
 		return nil, fmt.Errorf("seal v2 SEIPD: %w", err)
 	}
 
-	return p, nil
+	return out, nil
 }

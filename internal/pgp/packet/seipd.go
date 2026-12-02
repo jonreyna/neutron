@@ -22,8 +22,17 @@ type SEIPD struct {
 	Data []byte
 }
 
-// seipdSaltSize is the size of a v2 SEIPD salt.
-const seipdSaltSize = 32
+// SEIPD body sizes before the data.
+const (
+	// seipdSaltSize is the size of a v2 SEIPD salt.
+	seipdSaltSize = 32
+	// seipdV1FieldsSize is the size of a v1 body before the data: the
+	// version octet.
+	seipdV1FieldsSize = 1
+	// seipdV2FieldsSize is the size of a v2 body before the data: the
+	// version, cipher, AEAD mode and chunk size octets, and the salt.
+	seipdV2FieldsSize = 4 + seipdSaltSize
+)
 
 // parseSEIPD parses a SEIPD packet body.
 func parseSEIPD(body []byte) (*SEIPD, error) {
@@ -72,4 +81,15 @@ func (s *SEIPD) AppendBody(b []byte) ([]byte, error) {
 	}
 
 	return append(b, s.Data...), nil
+}
+
+// bodyLen returns the length of the packet body. A version AppendBody
+// rejects is sized as v1; AppendBody then fails before the size matters.
+func (s *SEIPD) bodyLen() int {
+
+	if s.Version == version2 {
+		return seipdV2FieldsSize + len(s.Data)
+	}
+
+	return seipdV1FieldsSize + len(s.Data)
 }

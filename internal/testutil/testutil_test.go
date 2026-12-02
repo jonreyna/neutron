@@ -54,7 +54,7 @@ func TestCheckGoroutinesCleanAndDelayedExit(t *testing.T) {
 //nolint:paralleltest // inspects the process-wide goroutine count
 func TestCheckGoroutinesDetectsLeak(t *testing.T) {
 
-	before := runtime.NumGoroutine()
+	before := settledGoroutineCount()
 	started := make(chan struct{})
 	release := make(chan struct{})
 	exited := make(chan struct{})
@@ -83,6 +83,31 @@ func TestCheckGoroutinesDetectsLeak(t *testing.T) {
 	}
 }
 
+// settledGoroutineCount returns [runtime.NumGoroutine] once it reads the
+// same twice in a row, a millisecond apart. The goroutine that ran the
+// previous test reports it done before it returns, so it can still be
+// counted when the next test starts; if it exits after a baseline is
+// taken, it hides one leaked goroutine.
+func settledGoroutineCount() int {
+
+	const maxReads = 200
+
+	n := runtime.NumGoroutine()
+	for range maxReads {
+		runtime.Gosched()
+		time.Sleep(time.Millisecond)
+
+		m := runtime.NumGoroutine()
+		if m == n {
+			return n
+		}
+
+		n = m
+	}
+
+	return n
+}
+
 // TestWriteTree creates nested files and verifies their contents on disk.
 func TestWriteTree(t *testing.T) {
 
@@ -105,5 +130,45 @@ func TestWriteTree(t *testing.T) {
 		if string(got) != content {
 			t.Fatalf("%s = %q, want %q", rel, got, content)
 		}
+	}
+}
+
+// TestAllocatedBytes checks that AllocatedBytes reports about the size of
+// what f allocates, including nothing.
+//
+//nolint:paralleltest // AllocatedBytes reads the process-wide allocation counter
+func TestAllocatedBytes(t *testing.T) {
+
+	tests := []struct {
+		name string
+		size uint64
+	}{
+		{name: "nothing", size: 0},
+		{name: "one MiB", size: 1 << 20},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			// sink keeps the allocations: the closure's writes escape.
+			var sink []byte
+
+			got := AllocatedBytes(4, func() {
+				if tc.size > 0 {
+					sink = make([]byte, tc.size)
+				}
+			})
+
+			if uint64(len(sink)) != tc.size {
+				t.Fatalf("sink holds %d bytes, want %d", len(sink), tc.size)
+			}
+
+			// The runtime rounds a large allocation up by up to a few
+			// pages.
+			const slack = 16 << 10
+			if got < tc.size || got > tc.size+slack {
+				t.Errorf("AllocatedBytes() = %d, want %d to %d", got, tc.size, tc.size+slack)
+			}
+		})
 	}
 }

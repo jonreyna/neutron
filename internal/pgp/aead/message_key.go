@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
@@ -89,6 +90,44 @@ func newMessageKey(p *packet.SEIPD, sessionKey []byte) (*messageKey, error) {
 // big-endian 64-bit value.
 func (k *messageKey) nonce(i uint64) []byte {
 	return binary.BigEndian.AppendUint64(append(make([]byte, 0, len(k.iv)+indexSize), k.iv...), i)
+}
+
+// sealedLen returns the length of the chunks, tags and final tag that
+// seal n octets of plaintext. An empty plaintext is one empty chunk.
+func (k *messageKey) sealedLen(n int) int {
+
+	chunks := max(1, (n+k.chunkLen-1)/k.chunkLen)
+
+	return n + (chunks+1)*k.aead.Overhead()
+}
+
+// appendChunks seals the concatenation of parts chunk by chunk and
+// appends each chunk's ciphertext and tag, then the final tag, to b. Each
+// chunk's plaintext is copied into b where its ciphertext goes and sealed
+// there in place, which GCM allows when the two start at the same octet.
+func (k *messageKey) appendChunks(b []byte, parts ...[]byte) []byte {
+
+	src := partsCursor{parts: parts}
+
+	var (
+		i     uint64
+		total uint64
+	)
+
+	for rest := totalLen(parts); i == 0 || rest > 0; i++ {
+		n := min(rest, k.chunkLen)
+		start := len(b)
+
+		b = slices.Grow(b, n+k.aead.Overhead())[:start+n]
+		chunk := b[start:]
+		src.read(chunk)
+
+		b = k.aead.Seal(b[:start], k.nonce(i), chunk, k.ad)
+		rest -= n
+		total += uint64(len(chunk))
+	}
+
+	return k.aead.Seal(b, k.nonce(i), nil, k.finalAD(total))
 }
 
 // finalAD returns the additional data of the final tag: the chunk

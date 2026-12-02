@@ -251,8 +251,8 @@ func readLegacyFrame(data []byte) (frame, error) {
 	return f, nil
 }
 
-// appendHeader appends a header for a body of n octets in format.
-func appendHeader(b []byte, tag Tag, n int, format Format) ([]byte, error) {
+// appendFormatHeader appends a header for a body of n octets in format.
+func appendFormatHeader(b []byte, tag Tag, n int, format Format) ([]byte, error) {
 
 	length, err := narrow[uint32](n, tag.String()+" body")
 	if err != nil {
