@@ -449,7 +449,7 @@ func (c *Client) doAttempt(
 		readErr = fmt.Errorf("close body: %w", closeErr)
 	}
 
-	c.gate.Observe(domain, resp, readErr)
+	c.gate.Observe(domain, resp, observeError(resp.StatusCode, body, readErr))
 	c.recordDriveRequirements(resp.Header)
 
 	if readErr != nil {
@@ -624,4 +624,35 @@ func buildAPIError(status int, headers http.Header, env envelope) error {
 	}
 
 	return apiErr
+}
+
+// observeError returns readErr when non-nil, or [ErrHumanVerification] when
+// an error HTTP response carries Proton Code 9001.
+func observeError(status int, body []byte, readErr error) error {
+
+	if readErr != nil {
+		return readErr
+	}
+
+	if isHumanVerificationBody(status, body) {
+		return ErrHumanVerification
+	}
+
+	return nil
+}
+
+// isHumanVerificationBody reports whether an error HTTP response carries
+// Proton's CodeHumanVerificationRequired (9001) so gates stop immediately.
+func isHumanVerificationBody(status int, body []byte) bool {
+
+	if status < http.StatusBadRequest || len(body) == 0 {
+		return false
+	}
+
+	var env envelope
+	if err := json.Unmarshal(body, &env); err != nil {
+		return false
+	}
+
+	return env.Code == CodeHumanVerificationRequired
 }

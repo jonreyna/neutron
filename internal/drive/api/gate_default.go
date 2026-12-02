@@ -115,7 +115,7 @@ func (g *GateDefault) Observe(domain Domain, resp *http.Response, err error) {
 	defer state.releaseSlot()
 
 	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if isIgnoredGateError(err) {
 			return
 		}
 
@@ -247,6 +247,15 @@ func positiveIntOr(value, fallback int) int {
 	}
 
 	return fallback
+}
+
+// isIgnoredGateError reports errors that should not trigger exponential
+// backoff in [GateDefault].
+func isIgnoredGateError(err error) bool {
+
+	return errors.Is(err, context.Canceled) ||
+		errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, ErrHumanVerification)
 }
 
 // positiveDurationOr returns value when positive, otherwise fallback.
