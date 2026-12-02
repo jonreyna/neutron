@@ -153,8 +153,13 @@ func New(cfg *Config) *Server {
 // URL returns the base URL of the running fake server.
 func (s *Server) URL() string { return s.httpServer.URL }
 
-// Close shuts down the fake HTTP server.
-func (s *Server) Close() { s.httpServer.Close() }
+// Close shuts down the fake HTTP server and closes any idle client
+// connections held by its default HTTP transport.
+func (s *Server) Close() {
+
+	s.httpServer.Client().CloseIdleConnections()
+	s.httpServer.Close()
+}
 
 // VolumeID returns the server's primary Drive volume identifier.
 func (s *Server) VolumeID() string { return s.volumeID }

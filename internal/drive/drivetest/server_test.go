@@ -161,7 +161,6 @@ func fastGate() *api.GateDefault {
 func TestRoutesEndToEnd(t *testing.T) {
 
 	t.Parallel()
-	testutil.CheckGoroutines(t)
 
 	crypto := newTestCrypto(t)
 	srv := drivetest.New(&drivetest.Config{
@@ -426,7 +425,6 @@ func TestRoutesEndToEnd(t *testing.T) {
 func TestFaultInjectionAndBackoff(t *testing.T) {
 
 	t.Parallel()
-	testutil.CheckGoroutines(t)
 
 	tests := []struct {
 		name         string
@@ -543,7 +541,6 @@ func TestFaultInjectionAndBackoff(t *testing.T) {
 func TestBlockUploadReplayAfterDropAnd502(t *testing.T) {
 
 	t.Parallel()
-	testutil.CheckGoroutines(t)
 
 	crypto := newTestCrypto(t)
 	srv := drivetest.New(&drivetest.Config{VerifierKeyring: crypto.keyring})
@@ -610,7 +607,6 @@ func TestBlockUploadReplayAfterDropAnd502(t *testing.T) {
 func TestUnauthorizedRefreshHook(t *testing.T) {
 
 	t.Parallel()
-	testutil.CheckGoroutines(t)
 
 	srv := drivetest.New(nil)
 	t.Cleanup(srv.Close)
@@ -660,7 +656,6 @@ func TestUnauthorizedRefreshHook(t *testing.T) {
 func TestStrictModeRejections(t *testing.T) {
 
 	t.Parallel()
-	testutil.CheckGoroutines(t)
 
 	crypto := newTestCrypto(t)
 
@@ -941,7 +936,6 @@ func TestStrictModeRejections(t *testing.T) {
 func TestEmptyFileCommitAndExactXAttrLimit(t *testing.T) {
 
 	t.Parallel()
-	testutil.CheckGoroutines(t)
 
 	crypto := newTestCrypto(t)
 	srv := drivetest.New(&drivetest.Config{VerifierKeyring: crypto.keyring})
@@ -974,10 +968,11 @@ func TestEmptyFileCommitAndExactXAttrLimit(t *testing.T) {
 }
 
 // TestConcurrentClientRequests verifies concurrent race-free folder creates
-// through Client and drivetest.Server.
+// through Client and drivetest.Server without leaking goroutines.
+//
+//nolint:paralleltest // CheckGoroutines inspects the process-wide goroutine count
 func TestConcurrentClientRequests(t *testing.T) {
 
-	t.Parallel()
 	testutil.CheckGoroutines(t)
 
 	srv := drivetest.New(nil)
