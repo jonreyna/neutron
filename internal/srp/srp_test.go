@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // srpInputs holds the inputs of an srp vector.json.

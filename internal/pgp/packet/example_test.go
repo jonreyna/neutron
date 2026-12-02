@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // rfcSampleKey is the v4 Ed25519Legacy public key packet from RFC 9580

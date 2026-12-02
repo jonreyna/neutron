@@ -15,7 +15,7 @@
 #   enforces the zero-dependency rule.
 # - forbidigo bans the deprecated cipher.NewCFB* (internal/pgp/cfb replaces
 #   them), fmt.Print*/print/println everywhere (write to an io.Writer; cmd uses
-#   fmt.Fprint*), os.Exit outside cmd/proton/main.go, and panic (code on the
+#   fmt.Fprint*), os.Exit outside cmd/neutron/main.go, and panic (code on the
 #   input path returns errors; an invariant panic needs a nolint saying why).
 #   The plan bans fmt.Print* and log only outside cmd/; banning them everywhere
 #   is stricter and costs nothing.
@@ -77,7 +77,7 @@ linters:
           files: [$all]
           allow:
             - $gostd
-            - github.com/jonreyna/proton
+            - github.com/jonreyna/neutron
           deny:
             - pkg: math/rand
               desc: randomness comes only from crypto/rand
@@ -144,7 +144,7 @@ linters:
           pkg: ^crypto/cipher$
           msg: deprecated; use internal/pgp/cfb
         - pattern: ^os\.Exit$
-          msg: only cmd/proton/main.go exits; return an error
+          msg: only cmd/neutron/main.go exits; return an error
         - pattern: ^panic$
           msg: return an error; an invariant panic needs a nolint saying why
     funcorder:
@@ -363,7 +363,7 @@ linters:
       - source: '^func \(\w+ \w+\) String\(\) string \{$'
         linters: [cyclop, gocyclo, funlen]
       # main is the one place allowed to exit.
-      - path: ^cmd/proton/main\.go$
+      - path: ^cmd/neutron/main\.go$
         linters: [forbidigo]
         text: os\.Exit
       # Immutable Blowfish P-array, S-boxes and bcrypt magic plaintext tables.
@@ -380,7 +380,7 @@ formatters:
     gofmt:
       simplify: true
     goimports:
-      local-prefixes: [github.com/jonreyna/proton]
+      local-prefixes: [github.com/jonreyna/neutron]
 
 issues:
   max-issues-per-linter: 0

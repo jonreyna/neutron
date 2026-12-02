@@ -1,11 +1,11 @@
-// Command proton backs up a Linux home directory to Proton Drive, keeps it
+// Command neutron backs up a Linux home directory to Proton Drive, keeps it
 // in one-way sync, and restores it. It is a personal, unofficial client
 // written with the Go standard library only.
 //
 // Usage:
 //
-//	proton <command> [flags]
-//	proton help
+//	neutron <command> [flags]
+//	neutron help
 //
 // The commands are login, probe, sync, watch, status, restore, verify,
 // repair and manifest. This skeleton recognizes them, prints the usage
@@ -20,7 +20,7 @@
 //	3    quota exceeded
 //	4    authentication failed
 //	5    CAPTCHA (human verification) required
-//	6    another proton process is using this profile
+//	6    another neutron process is using this profile
 //	130  canceled by a signal
 //
 // main stays thin: it calls run with the arguments and the standard

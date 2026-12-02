@@ -6,10 +6,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
-	"github.com/jonreyna/proton/internal/pgp/cfb"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/cfb"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // seipdInputs is the inputs object of a seipd vector.

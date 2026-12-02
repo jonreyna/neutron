@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/sqtest"
+	"github.com/jonreyna/neutron/internal/pgp"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/sqtest"
 )
 
 // oracleKey is a throwaway node key for the oracle tests.

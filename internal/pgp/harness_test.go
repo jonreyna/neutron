@@ -3,7 +3,7 @@ package pgp_test
 import (
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/pgptest"
+	"github.com/jonreyna/neutron/internal/pgp/pgptest"
 )
 
 // TestHarness runs the shared OpenPGP vectors and property tests against

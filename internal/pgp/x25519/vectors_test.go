@@ -5,10 +5,10 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/x25519"
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/x25519"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // ecdhInputs is the inputs object of an ecdh vector.

@@ -1,6 +1,6 @@
 package pgptest
 
-import "github.com/jonreyna/proton/internal/pgp/packet"
+import "github.com/jonreyna/neutron/internal/pgp/packet"
 
 // ComponentInfo describes a primary key or subkey.
 type ComponentInfo struct {

@@ -6,9 +6,9 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/cfb"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/s2k"
+	"github.com/jonreyna/neutron/internal/pgp/cfb"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/s2k"
 )
 
 // unlockSecret returns the plain algorithm-specific secret fields of

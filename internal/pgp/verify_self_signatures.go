@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // verifySelfSignatures verifies every self-signature on k with its

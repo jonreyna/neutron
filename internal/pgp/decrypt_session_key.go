@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/aeskw"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/x25519"
+	"github.com/jonreyna/neutron/internal/pgp/aeskw"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/x25519"
 )
 
 // anyPKESK accepts PKESK packets of every version.

@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/deflate"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/deflate"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // ExampleDecompress compresses data with ZLIB and decompresses it under a

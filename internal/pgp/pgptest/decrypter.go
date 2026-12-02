@@ -1,6 +1,6 @@
 package pgptest
 
-import "github.com/jonreyna/proton/internal/pgp"
+import "github.com/jonreyna/neutron/internal/pgp"
 
 // Decrypter reads messages and PKESK packets.
 type Decrypter interface {

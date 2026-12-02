@@ -5,8 +5,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/x25519"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/x25519"
 )
 
 // EncryptSessionKey encrypts sk to recipient's encryption key valid at

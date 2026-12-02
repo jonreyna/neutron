@@ -3,7 +3,7 @@ package pgp
 import (
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // SignDetached signs data with signer's signing key, which must be

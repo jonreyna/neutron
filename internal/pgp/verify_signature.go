@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/eddsa"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/eddsa"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Signature forms this package reads and writes.

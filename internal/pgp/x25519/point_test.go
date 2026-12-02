@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/x25519"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/x25519"
 )
 
 // TestPoint checks that Point derives a generated key's public point and

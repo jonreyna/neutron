@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // ExampleGenerateNodeKey makes a folder node key and shows what its

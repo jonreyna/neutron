@@ -1,6 +1,6 @@
 package pgp
 
-import "github.com/jonreyna/proton/internal/pgp/packet"
+import "github.com/jonreyna/neutron/internal/pgp/packet"
 
 // KeyFlags is the first octet of a Key Flags subpacket (RFC 9580
 // §5.2.3.29): what a key component may be used for.

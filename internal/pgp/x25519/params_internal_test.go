@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // x25519Inputs is the inputs object of an x25519 vector.

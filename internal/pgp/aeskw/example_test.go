@@ -4,7 +4,7 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/aeskw"
+	"github.com/jonreyna/neutron/internal/pgp/aeskw"
 )
 
 // ExampleWrap wraps 128 bits of key data with a 128-bit KEK, the first

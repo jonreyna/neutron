@@ -5,9 +5,9 @@ import (
 	"crypto/rand"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/pgptest"
+	"github.com/jonreyna/neutron/internal/pgp"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/pgptest"
 )
 
 // impl puts package pgp behind [pgptest.Interface]. Randomness comes

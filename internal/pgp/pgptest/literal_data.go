@@ -3,8 +3,8 @@ package pgptest
 import (
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/deflate"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/deflate"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // maxLiteral caps the decompressed size of a vector's expected packets.

@@ -1,6 +1,6 @@
 package pgp
 
-import "github.com/jonreyna/proton/internal/pgp/packet"
+import "github.com/jonreyna/neutron/internal/pgp/packet"
 
 // KeyIdentity is a User ID on a key, with the signatures over it.
 // [ReadKey] fills in every field; treat them as read-only.

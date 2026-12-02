@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/srp"
+	"github.com/jonreyna/neutron/internal/srp"
 )
 
 // ExampleKeyPassphrase derives the 31-byte key passphrase from a password

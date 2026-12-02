@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // ErrTooLarge reports data that decompresses to more than the limit.

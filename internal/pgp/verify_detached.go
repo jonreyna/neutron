@@ -3,7 +3,7 @@ package pgp
 import (
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // VerifyDetached checks a detached signature, armored or binary, over

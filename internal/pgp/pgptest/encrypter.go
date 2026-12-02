@@ -1,6 +1,6 @@
 package pgptest
 
-import "github.com/jonreyna/proton/internal/pgp"
+import "github.com/jonreyna/neutron/internal/pgp"
 
 // Encrypter writes messages and PKESK packets.
 type Encrypter interface {

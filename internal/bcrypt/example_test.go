@@ -3,7 +3,7 @@ package bcrypt_test
 import (
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/bcrypt"
+	"github.com/jonreyna/neutron/internal/bcrypt"
 )
 
 // ExampleHash hashes a password with a Proton $2y$10$ setting.

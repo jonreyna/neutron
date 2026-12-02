@@ -3,7 +3,7 @@ package pgp
 import (
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // keyGroupState groups a packet sequence into transferable keys (RFC

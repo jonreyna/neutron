@@ -1,9 +1,9 @@
-# Build output. Build with -o into build/ (go build -o build/bin/proton ./cmd/proton).
+# Build output. Build with -o into build/ (go build -o build/bin/neutron ./cmd/neutron).
 /build/
 
 # The binaries a stray `go build` would write in place.
-/proton
-/cmd/proton/proton
+/neutron
+/cmd/neutron/neutron
 
 # Test and profiling output.
 *.test

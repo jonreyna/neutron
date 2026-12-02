@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/bcrypt"
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/bcrypt"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // bcryptInputs holds the inputs of a bcrypt vector.json.

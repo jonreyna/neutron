@@ -12,8 +12,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // structureVector is a vector of kind "structure" (see

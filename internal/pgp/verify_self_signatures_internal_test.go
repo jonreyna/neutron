@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // TestSelfSignatures changes a node key's self-signatures and checks

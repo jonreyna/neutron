@@ -3,7 +3,7 @@ package pgp
 import (
 	"encoding/binary"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // creationTimeSize is the size of a Signature Creation Time subpacket.

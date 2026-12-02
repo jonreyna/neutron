@@ -1,4 +1,4 @@
-module github.com/jonreyna/proton
+module github.com/jonreyna/neutron
 
 go 1.27
 

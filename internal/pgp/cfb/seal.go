@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // MDC packet framing (RFC 9580 §5.13.1): an OpenPGP format header for

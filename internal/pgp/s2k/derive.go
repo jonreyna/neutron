@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"hash"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Derivation limits.

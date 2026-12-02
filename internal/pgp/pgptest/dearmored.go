@@ -3,7 +3,7 @@ package pgptest
 import (
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
 )
 
 // dearmored returns the binary data of an armored block.

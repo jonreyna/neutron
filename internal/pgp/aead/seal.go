@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Seal encrypts plaintext, a sequence of packets, into a v2 SEIPD packet
