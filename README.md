@@ -34,6 +34,25 @@ There is no Makefile. The `go` command does the work, and
 Never run a bare `go build` in a package directory: it writes the binary in
 place. Use `-o build/bin/...`, or `go vet ./...` to compile-check.
 
+## Pull requests and CI
+
+Every change reaches `main` through a pull request. CI
+(`.github/workflows/ci.yml`) runs on each pull request, on every push to
+`main`, and on Mondays with longer fuzzing:
+
+| Check | What it runs |
+|---|---|
+| Lint, vet, race tests and binary guard | `.githooks/pre-commit`, the same script as the local hook |
+| Shuffled tests and coverage | `go test -race -shuffle=on -count=3 ./...`, then coverage in the job summary and as an artifact |
+| Build (linux/amd64, linux/arm64) | `go build -trimpath`, `proton --help`, `go vet` with the `oracle` and `live_proton` tags, and `go doc` for every package |
+| Differential tests against sq | `go test -tags oracle ./...` in an Arch Linux container with `sequoia-sq` |
+| Fuzz, one job per target | 45 seconds per target on pull requests, 10 minutes on the weekly run; a failing input is kept as an artifact |
+| Vulnerability check | `govulncheck`, which also flags known bugs in the pinned Go toolchain |
+| Workflow and script lint | `actionlint` and `shellcheck` |
+
+Actions are pinned to commit SHAs, and Dependabot proposes updates to them.
+The `live_proton` tests need the throwaway account, so they don't run in CI.
+
 ## The dependency rule
 
 - `TestNoDependencies` (`deps_test.go`) fails `go test ./...` if `go.mod` gains

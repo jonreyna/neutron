@@ -27,7 +27,7 @@ fi
 
 if [[ -n $staged || -n $committed ]]; then
 	echo "pre-commit: refused binary files:" >&2
-	printf '  %s\n' $staged $committed >&2
+	printf '%s\n' "$staged" "$committed" | sed '/^$/d; s/^/  /' >&2
 	exit 1
 fi
 

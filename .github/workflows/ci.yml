@@ -1,0 +1,204 @@
+# Every check a change must pass before it merges into main. The
+# golangci-lint version is pinned once, in .githooks/pre-commit, which the
+# check job runs as is. Actions are pinned to commit SHAs; Dependabot keeps
+# them current.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Mondays at 06:17 UTC: longer fuzzing, and a fresh vulnerability scan
+    # of the pinned Go toolchain.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    # GitHub runs bash with -e and pipefail; a container job would
+    # otherwise use sh, where a failing command piped into tee passes.
+    shell: bash
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  check:
+    name: Lint, vet, race tests and binary guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Run the pre-commit hook
+        run: .githooks/pre-commit
+
+  test:
+    name: Shuffled tests and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test in random order, three times, with the race detector
+        run: go test -race -shuffle=on -count=3 ./...
+      - name: Measure coverage
+        run: |
+          go test -covermode=atomic -coverprofile=coverage.out ./...
+          {
+            echo '### Coverage'
+            echo '```'
+            go tool cover -func=coverage.out | tail -n 1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage.out
+          retention-days: 14
+
+  build:
+    name: Build (linux/${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build
+        env:
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: "0"
+        run: go build -trimpath -o build/bin/proton ./cmd/proton
+      - name: Run --help
+        if: matrix.arch == 'amd64'
+        run: ./build/bin/proton --help
+      - name: Compile the tagged tests
+        if: matrix.arch == 'amd64'
+        run: go vet -tags oracle,live_proton ./...
+      - name: Check that go doc renders every package
+        if: matrix.arch == 'amd64'
+        run: |
+          for pkg in $(go list ./...); do
+            go doc -all "$pkg" > /dev/null
+          done
+
+  oracle:
+    name: Differential tests against sq
+    runs-on: ubuntu-latest
+    # Arch packages the sq 1.x command line the oracle helper speaks; the
+    # tests log the exact version they ran against.
+    container: archlinux:base
+    steps:
+      - name: Install Go, sq and git
+        run: pacman -Syu --noconfirm --needed go sequoia-sq git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the oracle tests
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          go version
+          go test -tags oracle -count=1 -v ./... 2>&1 | tee oracle.log
+          grep -m1 '^ *oracle_test.go:[0-9]*: sq ' oracle.log >> "$GITHUB_STEP_SUMMARY" || true
+
+  fuzz-targets:
+    name: List fuzz targets
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - id: list
+        run: |
+          targets=$(for pkg in $(go list ./...); do
+            go test -list '^Fuzz' "$pkg" | grep '^Fuzz' | sed "s|^|$pkg |"
+          done | jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ")
+            | {pkg: .[0], dir: (.[0] | sub("^github.com/jonreyna/proton/"; "")), target: .[1]})')
+          echo "matrix=$targets" >> "$GITHUB_OUTPUT"
+          echo "$targets" | jq .
+
+  fuzz:
+    name: Fuzz ${{ matrix.dir }} ${{ matrix.target }}
+    needs: fuzz-targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.fuzz-targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Fuzz
+        env:
+          FUZZ_TIME: ${{ github.event_name == 'schedule' && '10m' || '45s' }}
+          PKG: ${{ matrix.pkg }}
+          TARGET: ${{ matrix.target }}
+        run: go test -run='^$' -fuzz="^${TARGET}\$" -fuzztime="$FUZZ_TIME" "$PKG"
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failure-${{ matrix.target }}-${{ strategy.job-index }}
+          path: "**/testdata/fuzz/"
+          retention-days: 30
+
+  vulncheck:
+    name: Vulnerability check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  workflows:
+    name: Workflow and script lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Run actionlint
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Run shellcheck on the hook
+        run: shellcheck .githooks/pre-commit
