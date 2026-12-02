@@ -10,9 +10,10 @@
 #
 # Project-specific (crypto, zero dependencies; plan part 05 §7):
 # - depguard allows only the standard library and this module, denies
-#   math/rand, log, the broken ciphers and hashes, and os/exec outside tests
-#   (the tool never runs other programs). With TestNoDependencies this
-#   enforces the zero-dependency rule.
+#   math/rand, log, the broken ciphers and hashes, unsafe outside
+#   internal/term (which needs unsafe.Pointer for Linux ioctl TCGETS/TCSETS),
+#   and os/exec outside tests (the tool never runs other programs). With
+#   TestNoDependencies this enforces the zero-dependency rule.
 # - forbidigo bans the deprecated cipher.NewCFB* (internal/pgp/cfb replaces
 #   them), fmt.Print*/print/println everywhere (write to an io.Writer; cmd uses
 #   fmt.Fprint*), os.Exit outside cmd/neutron/main.go, and panic (code on the
@@ -91,6 +92,10 @@ linters:
               desc: broken cipher
             - pkg: crypto/dsa
               desc: DSA keys are out of the OpenPGP scope (pgp.ErrUnsupported)
+        no-unsafe:
+          list-mode: lax
+          files: ["$all", "!**/internal/term/*.go"] # Linux ioctl TCGETS/TCSETS requires unsafe.Pointer
+          deny:
             - pkg: unsafe
               desc: no unsafe code in a crypto tool
         non-test:
