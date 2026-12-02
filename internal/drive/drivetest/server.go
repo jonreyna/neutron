@@ -233,6 +233,32 @@ func (s *Server) Requests() []RequestLog {
 	return out
 }
 
+// ResetRequests clears the recorded HTTP request log on s.
+func (s *Server) ResetRequests() {
+
+	s.mu.Lock()
+	s.requests = nil
+	s.mu.Unlock()
+}
+
+// SetNodeNameHash overwrites the stored NameHash for linkID, allowing tests
+// to simulate legacy or mismatched server hashes (such as rclone#9622).
+// It reports whether linkID existed on s.
+func (s *Server) SetNodeNameHash(linkID, nameHash string) bool {
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	node, ok := s.nodes[linkID]
+	if !ok {
+		return false
+	}
+
+	node.link.NameHash = nameHash
+
+	return true
+}
+
 // ServeHTTP records the request, applies any matching [Fault], and routes
 // the request to the appropriate Proton Drive v2 or storage handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
