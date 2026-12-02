@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // testKeyVectors reads each key vector's key, unlocking it with the

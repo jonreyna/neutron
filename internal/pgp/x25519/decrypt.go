@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/jonreyna/proton/internal/pgp/aeskw"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/aeskw"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Decrypt recovers m from c with the recipient's secret key: the MPI

@@ -3,8 +3,8 @@ package pgp
 import (
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/eddsa"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/eddsa"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // ErrUnsupported reports an algorithm, cipher, mode, S2K type or packet

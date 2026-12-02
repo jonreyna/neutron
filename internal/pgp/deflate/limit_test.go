@@ -5,8 +5,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/deflate"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/deflate"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // TestDecompressStopsAtLimit checks that Decompress stops reading at the

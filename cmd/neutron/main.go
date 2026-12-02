@@ -11,7 +11,7 @@ func main() {
 	err := run(os.Args[1:], os.Stdout, os.Stderr)
 	if err != nil {
 		//nolint:errcheck // stderr is the last place left to report anything
-		fmt.Fprintln(os.Stderr, "proton:", err)
+		fmt.Fprintln(os.Stderr, "neutron:", err)
 	}
 
 	os.Exit(exitCodeOf(err))

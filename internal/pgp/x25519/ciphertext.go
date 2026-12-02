@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Ciphertext is an encrypted session key: the algorithm-specific fields

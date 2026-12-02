@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/aeskw"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/x25519"
+	"github.com/jonreyna/neutron/internal/pgp/aeskw"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/x25519"
 )
 
 // newTestParams returns the KDF parameters RFC 9580 recommends for

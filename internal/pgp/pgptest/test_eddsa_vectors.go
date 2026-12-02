@@ -3,7 +3,7 @@ package pgptest
 import (
 	"testing"
 
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // testEdDSAVectors checks each eddsa-legacy vector's detached signature

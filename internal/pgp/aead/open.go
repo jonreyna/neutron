@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // ErrIntegrity reports a v2 SEIPD packet that failed authentication: the

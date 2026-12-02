@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp/deflate"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/deflate"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // testNow returns the time the internal tests sign and check keys at.

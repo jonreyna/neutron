@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/eddsa"
+	"github.com/jonreyna/neutron/internal/pgp/eddsa"
 )
 
 // ExampleSign signs a digest with a new key and verifies the signature.

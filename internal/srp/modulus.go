@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"math/big"
 
-	"github.com/jonreyna/proton/internal/pgp"
+	"github.com/jonreyna/neutron/internal/pgp"
 )
 
 // SRP modulus parameters.

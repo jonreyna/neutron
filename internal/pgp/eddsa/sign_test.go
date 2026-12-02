@@ -8,8 +8,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/eddsa"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/eddsa"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // TestLeadingZeros signs digests until R and S have each come out with a

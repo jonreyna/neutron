@@ -7,12 +7,12 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/aead"
-	"github.com/jonreyna/proton/internal/pgp/cfb"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/sqtest"
-	"github.com/jonreyna/proton/internal/pgp/x25519"
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/pgp/aead"
+	"github.com/jonreyna/neutron/internal/pgp/cfb"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/sqtest"
+	"github.com/jonreyna/neutron/internal/pgp/x25519"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // TestSqDecryptsOurMessages encrypts a session key with Encrypt and a

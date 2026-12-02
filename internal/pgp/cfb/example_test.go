@@ -4,8 +4,8 @@ import (
 	"crypto/rand"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/cfb"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/cfb"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // ExampleSeal encrypts a Literal Data packet as a v1 SEIPD body and opens

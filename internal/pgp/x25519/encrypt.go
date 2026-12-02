@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jonreyna/proton/internal/pgp/aeskw"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/aeskw"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // padBlock is the granularity the session key is padded to before key

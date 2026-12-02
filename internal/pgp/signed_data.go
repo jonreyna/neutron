@@ -3,7 +3,7 @@ package pgp
 import (
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // signedData returns what a signature of type t over data hashes before

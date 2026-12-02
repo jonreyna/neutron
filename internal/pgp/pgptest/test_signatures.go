@@ -3,7 +3,7 @@ package pgptest
 import (
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Data the signature tests sign.

@@ -6,7 +6,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // SessionKey is the symmetric key that encrypts one message's data (RFC

@@ -3,7 +3,7 @@ package x25519
 import (
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Params are the parts of the recipient key the KDF needs.

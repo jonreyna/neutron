@@ -1,6 +1,6 @@
 package pgptest
 
-import "github.com/jonreyna/proton/internal/pgp"
+import "github.com/jonreyna/neutron/internal/pgp"
 
 // Decryption is what [Decrypter.Decrypt] reads.
 type Decryption struct {

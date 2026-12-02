@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/sqtest"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/sqtest"
 )
 
 // dumpedPacket is one packet as a dump describes it.

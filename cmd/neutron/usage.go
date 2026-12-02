@@ -5,8 +5,8 @@ import (
 	"io"
 )
 
-// usageText is the help that proton help prints.
-const usageText = `Usage: proton <command> [flags]
+// usageText is the help that neutron help prints.
+const usageText = `Usage: neutron <command> [flags]
 
 Back up, sync and restore a home directory to Proton Drive.
 

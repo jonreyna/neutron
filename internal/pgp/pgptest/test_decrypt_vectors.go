@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // testDecryptVectors decrypts each decrypt vector's message with its key

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
 )
 
 // armorPrefix starts every armored block this package reads.

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/bcrypt"
+	"github.com/jonreyna/neutron/internal/bcrypt"
 )
 
 // Password hashing constants.

@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp/eddsa"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/x25519"
+	"github.com/jonreyna/neutron/internal/pgp/eddsa"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/x25519"
 )
 
 // KeyComponent is a primary key or a subkey, with what its newest valid

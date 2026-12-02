@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
 )
 
 // seedVector is the part of a vector.json the fuzz seeds need.

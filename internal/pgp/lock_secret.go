@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jonreyna/proton/internal/pgp/cfb"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/pgp/s2k"
+	"github.com/jonreyna/neutron/internal/pgp/cfb"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/s2k"
 )
 
 // Secret key protection this package writes: S2K usage 254, AES-256 and

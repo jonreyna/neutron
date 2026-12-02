@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // testPassphrase locks the node keys the tests generate.

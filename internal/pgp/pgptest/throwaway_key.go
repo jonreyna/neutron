@@ -3,7 +3,7 @@ package pgptest
 import (
 	"testing"
 
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // throwawayKeyVector is the ecdh vector whose unprotected throwaway

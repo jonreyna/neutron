@@ -1,4 +1,4 @@
-package proton
+package neutron
 
 import (
 	"bufio"
@@ -14,7 +14,7 @@ import (
 )
 
 // modulePath is the only module that may appear in the module graph.
-const modulePath = "github.com/jonreyna/proton"
+const modulePath = "github.com/jonreyna/neutron"
 
 // errForbiddenDirective reports a go.mod directive that adds a dependency.
 var errForbiddenDirective = errors.New("forbidden directive")

@@ -3,7 +3,7 @@ package pgptest
 import (
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // inlineData is the data the inline signature tests sign.

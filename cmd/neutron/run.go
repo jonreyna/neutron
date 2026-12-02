@@ -9,7 +9,7 @@ import (
 // errNoCommand reports a command line without a command.
 var errNoCommand = errors.New("no command")
 
-// errUnknownCommand reports a command proton doesn't have.
+// errUnknownCommand reports a command neutron doesn't have.
 var errUnknownCommand = errors.New("unknown command")
 
 // errNotImplemented reports a planned command that isn't built yet.

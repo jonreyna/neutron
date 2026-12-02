@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Compress compresses data with alg at the default level.

@@ -4,7 +4,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Encryption says how [Encrypt] writes a message.

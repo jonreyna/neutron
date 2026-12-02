@@ -8,10 +8,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
-	"github.com/jonreyna/proton/internal/pgp/eddsa"
-	"github.com/jonreyna/proton/internal/pgp/packet"
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/eddsa"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // eddsaInputs is the inputs object of an eddsa-legacy vector.

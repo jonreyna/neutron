@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // TestParseSessionKey checks how the payload of each PKESK version

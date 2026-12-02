@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/aeskw"
-	"github.com/jonreyna/proton/internal/vectortest"
+	"github.com/jonreyna/neutron/internal/pgp/aeskw"
+	"github.com/jonreyna/neutron/internal/vectortest"
 )
 
 // keyWrapInputs is the inputs object of a key-wrap vector.

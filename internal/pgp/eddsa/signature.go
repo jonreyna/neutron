@@ -1,6 +1,6 @@
 package eddsa
 
-import "github.com/jonreyna/proton/internal/pgp/packet"
+import "github.com/jonreyna/neutron/internal/pgp/packet"
 
 // Signature is an EdDSALegacy signature: the two MPIs of a Signature
 // packet's algorithm-specific fields (RFC 9580 §5.2.3.3).

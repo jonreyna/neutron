@@ -6,7 +6,7 @@ import (
 	"crypto/cipher"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp/cfb"
+	"github.com/jonreyna/neutron/internal/pgp/cfb"
 )
 
 // TestStreamMatchesStandardCFB checks the streams against the standard

@@ -3,7 +3,7 @@ package armor_test
 import (
 	"fmt"
 
-	"github.com/jonreyna/proton/internal/pgp/armor"
+	"github.com/jonreyna/neutron/internal/pgp/armor"
 )
 
 // ExampleDecode decodes the armored key from RFC 9580 Appendix A.1.

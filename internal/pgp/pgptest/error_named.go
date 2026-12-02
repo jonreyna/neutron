@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jonreyna/proton/internal/pgp"
+	"github.com/jonreyna/neutron/internal/pgp"
 )
 
 // Error names the property tests expect, as vectors give them.

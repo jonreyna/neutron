@@ -90,10 +90,10 @@ jobs:
           GOOS: linux
           GOARCH: ${{ matrix.arch }}
           CGO_ENABLED: "0"
-        run: go build -trimpath -o build/bin/proton ./cmd/proton
+        run: go build -trimpath -o build/bin/neutron ./cmd/neutron
       - name: Run --help
         if: matrix.arch == 'amd64'
-        run: ./build/bin/proton --help
+        run: ./build/bin/neutron --help
       - name: Compile the tagged tests
         if: matrix.arch == 'amd64'
         run: go vet -tags oracle,live_proton ./...
@@ -144,7 +144,7 @@ jobs:
           targets=$(for pkg in $(go list ./...); do
             go test -list '^Fuzz' "$pkg" | { grep '^Fuzz' || true; } | sed "s|^|$pkg |"
           done | jq -R -s -c 'split("\n") | map(select(length > 0) | split(" ")
-            | {pkg: .[0], dir: (.[0] | sub("^github.com/jonreyna/proton/"; "")), target: .[1]})')
+            | {pkg: .[0], dir: (.[0] | sub("^github.com/jonreyna/neutron/"; "")), target: .[1]})')
           echo "matrix=$targets" >> "$GITHUB_OUTPUT"
           echo "$targets" | jq .
 

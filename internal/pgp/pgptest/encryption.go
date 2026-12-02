@@ -1,8 +1,8 @@
 package pgptest
 
 import (
-	"github.com/jonreyna/proton/internal/pgp"
-	"github.com/jonreyna/proton/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp"
+	"github.com/jonreyna/neutron/internal/pgp/packet"
 )
 
 // Encryption is what [Encrypter.Encrypt] writes.
