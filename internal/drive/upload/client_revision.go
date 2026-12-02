@@ -103,7 +103,7 @@ func (c *Client) createDraftRevision(
 	req := api.CreateRevisionRequest{
 		CurrentRevisionID:  entry.Node.ActiveRevisionID,
 		ClientUID:          c.clientUID,
-		IntendedUploadSize: intendedUploadSize(size),
+		IntendedUploadSize: intendedRevisionSize(size),
 	}
 
 	resp, err := c.api.CreateRevision(ctx, t.volumeID, fileID, req)

@@ -49,7 +49,7 @@ func (c *Client) newFileFor(
 	}
 
 	nf.req.MIMEType = o.mimeType()
-	nf.req.IntendedUploadSize = intendedUploadSize(size)
+	nf.req.IntendedUploadSize = intendedFileSize(size)
 
 	return nf, nil
 }
