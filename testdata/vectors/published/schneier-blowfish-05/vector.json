@@ -1,0 +1,13 @@
+{
+  "id": "schneier-blowfish-05",
+  "source": "Bruce Schneier Blowfish test vectors (vectors.txt)",
+  "description": "Ascending key with 0x11 plaintext",
+  "kind": "blowfish",
+  "inputs": {
+    "key_hex": "0123456789ABCDEF",
+    "plaintext_hex": "1111111111111111"
+  },
+  "expected": {
+    "ciphertext_hex": "61F9C3802281B096"
+  }
+}

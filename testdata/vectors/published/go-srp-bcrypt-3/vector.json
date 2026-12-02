@@ -1,0 +1,13 @@
+{
+  "id": "go-srp-bcrypt-3",
+  "source": "ProtonMail/go-srp (hash_test.go)",
+  "description": "Proton $2y$10$ bcrypt hash vector with trailing . in salt",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "74657374212121",
+    "setting": "$2y$10$RpyeXO7K2eD3r/ZZ/B63V."
+  },
+  "expected": {
+    "hash": "$2y$10$RpyeXO7K2eD3r/ZZ/B63V.Tya53OExbyO8LR7TB93KYP4PvC.EPMW"
+  }
+}

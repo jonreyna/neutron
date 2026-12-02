@@ -366,6 +366,9 @@ linters:
       - path: ^cmd/proton/main\.go$
         linters: [forbidigo]
         text: os\.Exit
+      # Immutable Blowfish P-array, S-boxes and bcrypt magic plaintext tables.
+      - path: ^internal/bcrypt/blowfish_tables\.go$
+        linters: [gochecknoglobals, dupl]
 
 formatters:
   # Only gofmt and goimports. Never gofumpt, golines or gci: they impose their

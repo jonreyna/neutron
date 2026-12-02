@@ -1,0 +1,13 @@
+{
+  "id": "openbsd-bcrypt-abc-10",
+  "source": "OpenBSD / Damien Miller bcrypt test vectors",
+  "description": "Short password abc at cost 10 ($2a$)",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "616263",
+    "setting": "$2a$10$WvvTPHKwdBJ3uk0Z37EMR."
+  },
+  "expected": {
+    "hash": "$2a$10$WvvTPHKwdBJ3uk0Z37EMR.hLA2W6N9AEBhEgrAOljy2Ae5MtaSIUi"
+  }
+}

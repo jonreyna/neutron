@@ -1,0 +1,13 @@
+{
+  "id": "openbsd-bcrypt-alpha-08",
+  "source": "OpenBSD / Damien Miller bcrypt test vectors",
+  "description": "Lowercase alphabet at cost 8 ($2a$)",
+  "kind": "bcrypt",
+  "inputs": {
+    "password_hex": "6162636465666768696A6B6C6D6E6F707172737475767778797A",
+    "setting": "$2a$08$aTsUwsyowQuzRrDqFflhge"
+  },
+  "expected": {
+    "hash": "$2a$08$aTsUwsyowQuzRrDqFflhgekJ8d9/7Z3GV3UcgvzQW3J5zMyrTvlz."
+  }
+}
