@@ -31,6 +31,8 @@ const (
 	exitAuth = 4
 	// exitHumanVerification means Proton asked for a CAPTCHA.
 	exitHumanVerification = 5
+	// exitLocked means another neutron process is using this profile.
+	exitLocked = 6
 	// exitCanceled means SIGINT or SIGTERM stopped the command.
 	exitCanceled = 130
 )
@@ -91,5 +93,6 @@ func exitCodeFor() []struct {
 		{account.ErrInvalidSession, exitAuth},
 		{profile.ErrNoSession, exitAuth},
 		{profile.ErrSessionNotPrivate, exitAuth},
+		{profile.ErrLocked, exitLocked},
 	}
 }

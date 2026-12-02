@@ -1,0 +1,608 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/jonreyna/neutron/internal/drive/account"
+	"github.com/jonreyna/neutron/internal/drive/api"
+	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
+	"github.com/jonreyna/neutron/internal/drive/nodes"
+	"github.com/jonreyna/neutron/internal/drive/upload"
+	"github.com/jonreyna/neutron/internal/filter"
+	"github.com/jonreyna/neutron/internal/pace"
+	"github.com/jonreyna/neutron/internal/pipeline"
+	"github.com/jonreyna/neutron/internal/profile"
+	"github.com/jonreyna/neutron/internal/report"
+	"github.com/jonreyna/neutron/internal/store"
+	"github.com/jonreyna/neutron/internal/walk"
+)
+
+const (
+	// syncHTTPTimeout bounds individual HTTP round trips during sync.
+	syncHTTPTimeout = 2 * time.Minute
+	// policyRevision names the revision policy on --on-change and --on-conflict.
+	policyRevision = "revision"
+	// policySkip names the skip policy on --on-change and --on-conflict.
+	policySkip = "skip"
+)
+
+// errInvalidSyncFlag reports an invalid or missing flag on "neutron sync".
+var errInvalidSyncFlag = errors.New("invalid sync flag")
+
+// errSyncItemsFailed reports that one or more files or folders failed during
+// a sync run (maps to exit code 1).
+var errSyncItemsFailed = errors.New("sync items failed")
+
+// runSync parses flags, acquires the exclusive profile lock, wires the Drive
+// client and pipeline, runs one sync pass, and prints a past-tense summary.
+func runSync(ctx context.Context, args []string, proc *process) error {
+
+	opts, setFlags, err := parseSyncFlags(args, proc.stderr)
+	if err != nil {
+		return err
+	}
+
+	prof, err := profile.New(opts.profile, proc.getenv)
+	if err != nil {
+		return errorUsage(err)
+	}
+
+	if mergeErr := mergeProfileConfig(prof, proc.getenv, &opts, setFlags); mergeErr != nil {
+		return mergeErr
+	}
+
+	if valErr := validateSyncOptions(&opts, prof.StateDir); valErr != nil {
+		return errorUsage(valErr)
+	}
+
+	matcher, err := buildExcludeMatcher(&opts)
+	if err != nil {
+		return errorUsage(err)
+	}
+
+	lock, err := prof.Lock()
+	if err != nil {
+		return fmt.Errorf("acquire profile lock: %w", err)
+	}
+
+	runErr := executeSyncRun(ctx, prof, &opts, matcher, proc)
+	relErr := lock.Release()
+	if runErr != nil {
+		return errors.Join(runErr, relErr)
+	}
+
+	if relErr != nil {
+		return fmt.Errorf("release profile lock: %w", relErr)
+	}
+
+	return nil
+}
+
+// parseSyncFlags parses flags for "neutron sync" and records which flags were
+// explicitly set on the command line so they override profile config defaults.
+func parseSyncFlags(args []string, stderr io.Writer) (syncOptions, map[string]bool, error) {
+
+	opts := syncOptions{
+		profile:            profile.DefaultName,
+		onChangeRaw:        policyRevision,
+		onConflictRaw:      policySkip,
+		concurrencyFolders: pipeline.DefaultFolderWorkers,
+		concurrencyFiles:   pipeline.DefaultFileWorkers,
+		concurrencyBlocks:  pace.DefaultStorageInitial,
+		maxBufferBytes:     pipeline.DefaultMaxBufferBytes,
+	}
+
+	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	registerSyncFlags(fs, &opts)
+
+	if err := fs.Parse(args); err != nil {
+		return syncOptions{}, nil, errorUsage(fmt.Errorf("parse sync flags: %w", err))
+	}
+
+	if fs.NArg() > 0 {
+		return syncOptions{}, nil, errorUsage(fmt.Errorf("sync: %w %q", errUnexpectedArgument, fs.Arg(0)))
+	}
+
+	setFlags := make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) { setFlags[f.Name] = true })
+
+	return opts, setFlags, nil
+}
+
+// registerSyncFlags attaches all "neutron sync" CLI flags to fs.
+func registerSyncFlags(fs *flag.FlagSet, opts *syncOptions) {
+
+	fs.StringVar(&opts.profile, "profile", opts.profile, "profile name")
+	fs.StringVar(&opts.source, "source", "", "local source directory to back up")
+	fs.StringVar(&opts.dest, "dest", "", "remote Proton Drive destination under /my-files")
+	fs.Var(&opts.excludes, "exclude", "exclude glob pattern (repeatable)")
+	fs.StringVar(&opts.excludeFrom, "exclude-from", "", "path to file containing exclude patterns")
+	fs.StringVar(&opts.onChangeRaw, "on-change", opts.onChangeRaw, "changed-file policy: revision or skip")
+	fs.StringVar(&opts.onConflictRaw, "on-conflict", opts.onConflictRaw, "conflict policy: skip or revision")
+	fs.IntVar(&opts.concurrencyFolders, "concurrency-folders", opts.concurrencyFolders, "folder worker concurrency")
+	fs.IntVar(&opts.concurrencyFiles, "concurrency-files", opts.concurrencyFiles, "file worker concurrency")
+	fs.IntVar(&opts.concurrencyBlocks, "concurrency-blocks", opts.concurrencyBlocks, "storage block concurrency")
+	fs.Int64Var(&opts.maxBufferBytes, "max-buffer-bytes", opts.maxBufferBytes, "maximum in-flight byte budget")
+	fs.BoolVar(&opts.dryRun, "dry-run", false, "walk and compare without uploading or mutating store")
+	fs.StringVar(&opts.skipReportPath, "skip-report", "", "path for JSONL skip and failure report")
+	fs.BoolVar(&opts.bench, "bench", false, "print throughput and memory benchmark stats")
+	fs.StringVar(&opts.apiURL, "api-url", "", "Proton API base URL override for testing")
+}
+
+// mergeProfileConfig fills unset CLI flags from the profile's optional JSON
+// config file.
+func mergeProfileConfig(
+	prof profile.Profile,
+	getenv func(string) string,
+	opts *syncOptions,
+	setFlags map[string]bool,
+) error {
+
+	cfg, found, err := prof.ReadConfig(getenv)
+	if err != nil {
+		return fmt.Errorf("load profile config: %w", err)
+	}
+
+	if !found {
+		return nil
+	}
+
+	applyStringDefaults(&cfg, opts, setFlags)
+	applyNumericDefaults(&cfg, opts, setFlags)
+
+	return nil
+}
+
+// applyStringDefaults merges unset string and exclude fields from cfg.
+func applyStringDefaults(cfg *profile.FileConfig, opts *syncOptions, setFlags map[string]bool) {
+
+	setStringDefault(&opts.source, cfg.Source, setFlags, "source")
+	setStringDefault(&opts.dest, cfg.Dest, setFlags, "dest")
+	setStringDefault(&opts.excludeFrom, cfg.ExcludeFrom, setFlags, "exclude-from")
+	setStringDefault(&opts.onChangeRaw, cfg.OnChange, setFlags, "on-change")
+	setStringDefault(&opts.onConflictRaw, cfg.OnConflict, setFlags, "on-conflict")
+
+	if len(cfg.Excludes) > 0 {
+		opts.excludes = append(append(stringSliceFlag(nil), cfg.Excludes...), opts.excludes...)
+	}
+}
+
+// setStringDefault assigns fallback to dst when flagName was not explicitly
+// set and fallback is non-empty.
+func setStringDefault(dst *string, fallback string, setFlags map[string]bool, flagName string) {
+
+	if !setFlags[flagName] && fallback != "" {
+		*dst = fallback
+	}
+}
+
+// applyNumericDefaults merges unset concurrency and buffer fields from cfg.
+func applyNumericDefaults(cfg *profile.FileConfig, opts *syncOptions, setFlags map[string]bool) {
+
+	if !setFlags["concurrency-folders"] && cfg.ConcurrencyFolders > 0 {
+		opts.concurrencyFolders = cfg.ConcurrencyFolders
+	}
+
+	if !setFlags["concurrency-files"] && cfg.ConcurrencyFiles > 0 {
+		opts.concurrencyFiles = cfg.ConcurrencyFiles
+	}
+
+	if !setFlags["concurrency-blocks"] && cfg.ConcurrencyBlocks > 0 {
+		opts.concurrencyBlocks = cfg.ConcurrencyBlocks
+	}
+
+	if !setFlags["max-buffer-bytes"] && cfg.MaxBufferBytes > 0 {
+		opts.maxBufferBytes = cfg.MaxBufferBytes
+	}
+}
+
+// validateSyncOptions verifies required flags, paths, policies, and bounds.
+func validateSyncOptions(opts *syncOptions, stateDir string) error {
+
+	if err := validateSyncSource(opts, stateDir); err != nil {
+		return err
+	}
+
+	if err := validateSyncDest(opts); err != nil {
+		return err
+	}
+
+	if err := validateSyncPolicies(opts); err != nil {
+		return err
+	}
+
+	if opts.concurrencyFolders <= 0 || opts.concurrencyFiles <= 0 ||
+		opts.concurrencyBlocks <= 0 || opts.maxBufferBytes <= 0 {
+		return fmt.Errorf("%w: concurrency and --max-buffer-bytes must be positive", errInvalidSyncFlag)
+	}
+
+	return nil
+}
+
+// validateSyncSource ensures --source is an existing directory that does not
+// contain the profile's state directory.
+func validateSyncSource(opts *syncOptions, stateDir string) error {
+
+	if strings.TrimSpace(opts.source) == "" {
+		return fmt.Errorf("%w: --source is required", errInvalidSyncFlag)
+	}
+
+	absSource, err := filepath.Abs(opts.source)
+	if err != nil {
+		return fmt.Errorf("%w: resolve --source: %w", errInvalidSyncFlag, err)
+	}
+
+	info, err := os.Stat(absSource)
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("%w: --source %q must be an existing directory", errInvalidSyncFlag, opts.source)
+	}
+
+	absState, err := filepath.Abs(stateDir)
+	if err == nil && isSameOrInside(absState, absSource) {
+		return fmt.Errorf("%w: state directory %q must be outside --source %q", errInvalidSyncFlag, absState, absSource)
+	}
+
+	opts.source = absSource
+
+	return nil
+}
+
+// validateSyncDest normalizes and checks --dest under /my-files.
+func validateSyncDest(opts *syncOptions) error {
+
+	if strings.TrimSpace(opts.dest) == "" {
+		return fmt.Errorf("%w: --dest is required", errInvalidSyncFlag)
+	}
+
+	dest := path.Clean(opts.dest)
+	if dest != myFilesRoot && !strings.HasPrefix(dest, myFilesRoot+"/") {
+		return fmt.Errorf("%w: %q must start with %s", errInvalidDest, opts.dest, myFilesRoot)
+	}
+
+	opts.dest = dest
+
+	return nil
+}
+
+// validateSyncPolicies parses --on-change and --on-conflict values.
+func validateSyncPolicies(opts *syncOptions) error {
+
+	switch opts.onChangeRaw {
+	case policyRevision:
+		opts.onChange = pipeline.ChangeRevision
+	case policySkip:
+		opts.onChange = pipeline.ChangeSkip
+	default:
+		return fmt.Errorf("%w: --on-change must be %q or %q", errInvalidSyncFlag, policyRevision, policySkip)
+	}
+
+	switch opts.onConflictRaw {
+	case policySkip:
+		opts.onConflict = pipeline.ConflictSkip
+	case policyRevision:
+		opts.onConflict = pipeline.ConflictRevision
+	default:
+		return fmt.Errorf("%w: --on-conflict must be %q or %q", errInvalidSyncFlag, policySkip, policyRevision)
+	}
+
+	return nil
+}
+
+// buildExcludeMatcher compiles --exclude-from and --exclude patterns.
+func buildExcludeMatcher(opts *syncOptions) (*filter.Matcher, error) {
+
+	var patterns []string
+	if opts.excludeFrom != "" {
+		filePats, err := filter.ParseExcludeFile(opts.excludeFrom)
+		if err != nil {
+			return nil, fmt.Errorf("load --exclude-from: %w", err)
+		}
+
+		patterns = append(patterns, filePats...)
+	}
+
+	patterns = append(patterns, opts.excludes...)
+
+	matcher, err := filter.NewMatcher(patterns)
+	if err != nil {
+		return nil, fmt.Errorf("compile excludes: %w", err)
+	}
+
+	return matcher, nil
+}
+
+// executeSyncRun opens the session, Drive client, manifest store, optional
+// skip report, and executes one pipeline pass.
+func executeSyncRun(
+	ctx context.Context,
+	prof profile.Profile,
+	opts *syncOptions,
+	matcher *filter.Matcher,
+	proc *process,
+) error {
+
+	session, err := prof.ReadSession()
+	if err != nil {
+		return fmt.Errorf("load session: %w", err)
+	}
+
+	defer account.ClearSession(&session)
+
+	clientUID, err := prof.ClientUID()
+	if err != nil {
+		return fmt.Errorf("load client UID: %w", err)
+	}
+
+	apiMax := max(opts.concurrencyFiles, pace.DefaultAPIMax)
+	storageMax := max(opts.concurrencyBlocks, pace.DefaultStorageMax)
+	gate := pace.NewGate(&pace.Config{
+		API:     pace.DomainConfig{Initial: opts.concurrencyFiles, Max: apiMax},
+		Storage: pace.DomainConfig{Initial: opts.concurrencyBlocks, Max: storageMax},
+	})
+
+	apiCfg := newAPIConfig(opts.apiURL, &http.Client{Timeout: syncHTTPTimeout})
+	apiCfg.Gate = gate
+
+	acct, err := account.NewClient(session, &account.ClientConfig{
+		API: apiCfg,
+		RefreshHook: func(_ context.Context, rotated account.Session) error {
+			defer account.ClearSession(&rotated)
+			return prof.WriteSession(rotated)
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("create account client: %w", err)
+	}
+
+	return runSyncWithAccount(ctx, prof, opts, matcher, acct, gate, clientUID, proc)
+}
+
+// runSyncWithAccount opens the manifest store and skip report, constructs
+// the sync pipeline, executes it, and writes summary output.
+func runSyncWithAccount(
+	ctx context.Context,
+	prof profile.Profile,
+	opts *syncOptions,
+	matcher *filter.Matcher,
+	acct *account.Client,
+	gate *pace.Gate,
+	clientUID string,
+	proc *process,
+) error {
+
+	backend, err := buildDriveBackend(ctx, acct, clientUID)
+	if err != nil {
+		return err
+	}
+
+	st, err := store.Open(prof.StateDir)
+	if err != nil {
+		return fmt.Errorf("open manifest store: %w", err)
+	}
+
+	runErr := runSyncWithStore(ctx, opts, matcher, backend, st, gate, proc)
+	closeErr := st.Close()
+	if runErr != nil {
+		return errors.Join(runErr, closeErr)
+	}
+
+	if closeErr != nil {
+		return fmt.Errorf("close manifest store: %w", closeErr)
+	}
+
+	return nil
+}
+
+// buildDriveBackend unlocks account keys and wires nodes.Store and
+// upload.Client into a pipeline.DriveBackend.
+func buildDriveBackend(
+	ctx context.Context,
+	acct *account.Client,
+	clientUID string,
+) (*pipeline.DriveBackend, error) {
+
+	keyrings, err := acct.Unlock(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("unlock account keys: %w", err)
+	}
+
+	nodesStore, err := nodes.New(&nodes.Config{API: acct.APIClient(), Keyrings: keyrings})
+	if err != nil {
+		return nil, fmt.Errorf("create node store: %w", err)
+	}
+
+	uploader, err := upload.New(&upload.Config{
+		API:       acct.APIClient(),
+		Nodes:     nodesStore,
+		ClientUID: clientUID,
+		Tool:      toolVersion(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create upload client: %w", err)
+	}
+
+	return pipeline.NewDriveBackend(nodesStore, uploader, nil), nil
+}
+
+// runSyncWithStore runs one sync pass using an open manifest store and
+// optional skip report writer.
+func runSyncWithStore(
+	ctx context.Context,
+	opts *syncOptions,
+	matcher *filter.Matcher,
+	backend *pipeline.DriveBackend,
+	st *store.Store,
+	gate *pace.Gate,
+	proc *process,
+) error {
+
+	if err := warnKnownBadWriters(proc.stderr, st); err != nil {
+		return err
+	}
+
+	scanner, err := walk.New(opts.source, &walk.Config{Excludes: matcher})
+	if err != nil {
+		return fmt.Errorf("create directory scanner: %w", err)
+	}
+
+	var skipWriter *report.SkipWriter
+	if strings.TrimSpace(opts.skipReportPath) != "" {
+		skipWriter, err = report.OpenSkipWriter(opts.skipReportPath)
+		if err != nil {
+			return fmt.Errorf("open skip report: %w", err)
+		}
+	}
+
+	runner, err := pipeline.New(&pipeline.Config{
+		Source:         opts.source,
+		Dest:           opts.dest,
+		Scanner:        scanner,
+		Store:          st,
+		Backend:        backend,
+		FolderWorkers:  opts.concurrencyFolders,
+		FileWorkers:    opts.concurrencyFiles,
+		MaxBufferBytes: opts.maxBufferBytes,
+		OnChange:       opts.onChange,
+		OnConflict:     opts.onConflict,
+		DryRun:         opts.dryRun,
+		Observer:       buildSyncObserver(skipWriter),
+	})
+	if err != nil {
+		return errors.Join(fmt.Errorf("create sync pipeline: %w", err), skipWriter.Close())
+	}
+
+	start := time.Now()
+	sum, runErr := runner.Run(ctx)
+	closeErr := skipWriter.Close()
+	if runErr != nil {
+		return errors.Join(runErr, closeErr)
+	}
+
+	if closeErr != nil {
+		return fmt.Errorf("close skip report: %w", closeErr)
+	}
+
+	return finishSyncOutput(proc.stdout, &sum, opts, gate, time.Since(start))
+}
+
+// finishSyncOutput prints the past-tense summary and returns
+// errSyncItemsFailed when any folder or file failed permanently.
+func finishSyncOutput(
+	stdout io.Writer,
+	sum *pipeline.Summary,
+	opts *syncOptions,
+	gate *pace.Gate,
+	elapsed time.Duration,
+) error {
+
+	mode := report.SummarySync
+	if opts.dryRun {
+		mode = report.SummaryDryRun
+	}
+
+	var bench *report.BenchMetrics
+	if opts.bench {
+		var ms runtime.MemStats
+		runtime.ReadMemStats(&ms)
+		bench = &report.BenchMetrics{
+			Elapsed:       elapsed,
+			RateLimits:    gate.Stats(api.DomainAPI).RateLimits + gate.Stats(api.DomainStorage).RateLimits,
+			PeakHeapBytes: ms.HeapAlloc,
+		}
+	}
+
+	if err := report.WriteSummary(stdout, sum, mode, bench); err != nil {
+		return fmt.Errorf("write sync output: %w", err)
+	}
+
+	if sum.DirsFailed > 0 || sum.FilesFailed > 0 {
+		return fmt.Errorf("%w: %d folders, %d files", errSyncItemsFailed, sum.DirsFailed, sum.FilesFailed)
+	}
+
+	return nil
+}
+
+// buildSyncObserver connects skip and permanent failure events to sw.
+func buildSyncObserver(sw *report.SkipWriter) *pipeline.Observer {
+
+	if sw == nil {
+		return nil
+	}
+
+	return &pipeline.Observer{
+		OnSkip: func(entry walk.SkippedEntry) {
+			sw.Record(report.SkipRecord{
+				Event:  "skip",
+				Path:   entry.RelPath,
+				Reason: entry.Reason.String(),
+				Detail: entry.Detail,
+			})
+		},
+		OnFailure: func(f pipeline.Failure) {
+			sw.Record(report.SkipRecord{
+				Event:  "failure",
+				Path:   f.RelPath,
+				Reason: "failed",
+				Detail: f.Err.Error(),
+			})
+		},
+	}
+}
+
+// warnKnownBadWriters checks stored writer records against
+// [cryptomodel.QuirksForWriter] and prints a past-tense warning to stderr if
+// any known-bad writers are present.
+func warnKnownBadWriters(stderr io.Writer, st *store.Store) error {
+
+	for _, w := range st.Writers() {
+		if w.External {
+			continue
+		}
+
+		quirks := cryptomodel.QuirksForWriter(cryptomodel.WriterIdentity{
+			Tool:   w.Tool,
+			Model:  w.Model,
+			Format: w.Format,
+		})
+		if len(quirks) > 0 {
+			_, err := fmt.Fprintf(
+				stderr,
+				"detected known-bad writer %d (%s %s format %d): %s\n",
+				w.ID,
+				w.Tool,
+				w.Model,
+				w.Format,
+				quirks[0].BugID,
+			)
+			if err != nil {
+				return fmt.Errorf("write known-bad writer warning: %w", err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// isSameOrInside reports whether candidate equals root or is nested inside
+// root.
+func isSameOrInside(candidate, root string) bool {
+
+	rel, err := filepath.Rel(root, candidate)
+	if err != nil {
+		return false
+	}
+
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+}

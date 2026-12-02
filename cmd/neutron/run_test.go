@@ -39,7 +39,7 @@ func TestRun(t *testing.T) {
 		},
 		{
 			name:     "a planned command is not implemented",
-			args:     []string{"sync", "--source", "/home"},
+			args:     []string{"watch", "--profile", "work"},
 			wantErr:  errNotImplemented,
 			wantCode: exitFailed,
 		},
