@@ -24,6 +24,7 @@ func Run(t *testing.T, impl cryptomodel.Interface) {
 		{name: "verifier token under 32 bytes", run: testVerifierToken},
 		{name: "xattr compression and 18000 blocks", run: testXAttr},
 		{name: "manifest signature and digest order", run: testManifest},
+		{name: "detached signatures are binary", run: testSignatureTypes},
 		{name: "freshness of keys and session keys", run: testFreshness},
 		{name: "move and rename re-encryption", run: testMoveAndRename},
 		{name: "golden vectors", run: testGoldenVectors},

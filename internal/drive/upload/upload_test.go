@@ -1,14 +1,18 @@
 package upload_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha1" //nolint:gosec // G505: Proton Drive XAttr.Common.Digests.SHA1 requires SHA-1
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -335,6 +339,103 @@ func contentKeyMode(t *testing.T, fx *testFixture, fileID string) packet.AEADAlg
 	}
 
 	return key.SessionKey.AEAD
+}
+
+// TestUploadLogsNoKeyMaterial checks failure-mode row 14: with debug
+// logging on, no upload or revision writes the file's content session key,
+// node passphrase or the passphrase's session key to the log, in any of
+// the encodings a careless log line would use.
+func TestUploadLogsNoKeyMaterial(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		size     int
+		revision bool
+	}{
+		{name: "small new file", size: kib},
+		{name: "streamed new file", size: 6 * mib},
+		{name: "small revision", size: kib, revision: true},
+		{name: "streamed revision", size: 6 * mib, revision: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx := newTestFixture(t)
+
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			writer := fx.newUploader(t, &upload.Config{Logger: logger})
+
+			first, _ := writeTestFile(t, tc.size, time.Time{})
+			res, err := writer.Upload(t.Context(), fx.rootID, "keys.bin", first, &upload.Options{MIMEType: "text/plain"})
+			if err != nil {
+				t.Fatalf("Upload: %v", err)
+			}
+
+			if tc.revision {
+				second, _ := writeTestFile(t, tc.size, time.Time{})
+				if res, err = writer.UploadRevision(t.Context(), res.Node.ID, second, nil); err != nil {
+					t.Fatalf("UploadRevision: %v", err)
+				}
+			}
+
+			if logs.Len() == 0 {
+				t.Fatal("logged nothing at debug level, so the scan would prove nothing")
+			}
+
+			got := logs.String()
+			for _, secret := range uploadKeyMaterial(t, fx, res.Node.ID) {
+				if strings.Contains(got, secret) {
+					t.Fatalf("key material %q leaked into the log:\n%s", secret, got)
+				}
+			}
+		})
+	}
+}
+
+// uploadKeyMaterial returns fileID's content session key, node passphrase
+// and passphrase session key in every encoding a log line might use.
+func uploadKeyMaterial(t *testing.T, fx *testFixture, fileID string) []string {
+
+	t.Helper()
+
+	entry, err := fx.newStore(t, fx.client).GetEntry(t.Context(), fileID)
+	if err != nil {
+		t.Fatalf("GetEntry: %v", err)
+	}
+
+	key, err := cryptomodel.New(nil).DecryptContentKey(&cryptomodel.DecryptContentKeyInput{
+		Base64Packet: entry.Node.ContentKeyPacket,
+		NodeKey:      entry.Keys.Key,
+	})
+	if err != nil {
+		t.Fatalf("DecryptContentKey: %v", err)
+	}
+
+	keys := [][]byte{key.SessionKey.Key, []byte(entry.Keys.Passphrase)}
+	if entry.Keys.PassphraseSessionKey != nil {
+		keys = append(keys, entry.Keys.PassphraseSessionKey.Key)
+	}
+
+	out := make([]string, 0, 1+5*len(keys))
+	out = append(out, entry.Keys.Passphrase)
+
+	for _, k := range keys {
+		out = append(out,
+			hex.EncodeToString(k),
+			strings.ToUpper(hex.EncodeToString(k)),
+			base64.StdEncoding.EncodeToString(k),
+			base64.RawStdEncoding.EncodeToString(k),
+			fmt.Sprintf("%d", k),
+		)
+	}
+
+	return out
 }
 
 // TestUploadConflictNeverOverwrites checks that an upload over an existing
