@@ -55,7 +55,9 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Test in random order, three times, with the race detector
-        run: go test -race -shuffle=on -count=3 ./...
+        # Three race-enabled runs of the upload package take longer than the
+        # default 10m timeout.
+        run: go test -race -shuffle=on -count=3 -timeout=30m ./...
       - name: Measure coverage
         run: |
           go test -covermode=atomic -coverprofile=coverage.out ./...
