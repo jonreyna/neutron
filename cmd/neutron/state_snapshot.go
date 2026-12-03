@@ -11,7 +11,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/jonreyna/neutron/internal/drive/api"
@@ -33,6 +32,16 @@ const (
 	stateDirPerm = 0o700
 	// maxSnapshotEntryBytes caps a single extracted state file size (512 MiB).
 	maxSnapshotEntryBytes int64 = 512 << 20
+	// snapshotFileTable is the allowlisted manifest table filename.
+	snapshotFileTable = "table"
+	// snapshotFileJournal is the allowlisted manifest journal filename.
+	snapshotFileJournal = "journal"
+	// snapshotFileMeta is the allowlisted manifest metadata filename.
+	snapshotFileMeta = "meta.json"
+	// snapshotFileWriters is the allowlisted manifest writers filename.
+	snapshotFileWriters = "writers.json"
+	// snapshotFileDirty is the allowlisted manifest dirty-set filename.
+	snapshotFileDirty = "dirty"
 )
 
 // errDisallowedSnapshotFile reports an archive entry outside the fixed
@@ -44,12 +53,33 @@ var errDisallowedSnapshotFile = errors.New("disallowed snapshot file")
 // included in remote state snapshots. session.json, client-uid, and lock are
 // intentionally excluded.
 func stateSnapshotFiles() []string {
-	return []string{"table", "journal", "meta.json", "writers.json", "dirty"}
+	return []string{
+		snapshotFileTable,
+		snapshotFileJournal,
+		snapshotFileMeta,
+		snapshotFileWriters,
+		snapshotFileDirty,
+	}
 }
 
-// isAllowedSnapshotFile reports whether name is in the manifest allowlist.
-func isAllowedSnapshotFile(name string) bool {
-	return slices.Contains(stateSnapshotFiles(), name)
+// allowedSnapshotFilename returns the canonical allowlisted filename
+// matching name, breaking taint flow from untrusted tar archive headers.
+func allowedSnapshotFilename(name string) (string, bool) {
+
+	switch name {
+	case snapshotFileTable:
+		return snapshotFileTable, true
+	case snapshotFileJournal:
+		return snapshotFileJournal, true
+	case snapshotFileMeta:
+		return snapshotFileMeta, true
+	case snapshotFileWriters:
+		return snapshotFileWriters, true
+	case snapshotFileDirty:
+		return snapshotFileDirty, true
+	default:
+		return "", false
+	}
 }
 
 // stateSnapshotRemoteDir returns the Drive folder path holding profName's
@@ -282,33 +312,33 @@ func extractStateTarGz(r io.Reader, stateDir string) error {
 }
 
 // extractOneStateFile validates hdr.Name against the allowlist and writes
-// the file atomically into stateDir.
+// the file atomically into stateDir using the canonical allowlisted name.
 func extractOneStateFile(r io.Reader, hdr *tar.Header, stateDir string) error {
 
-	if !isAllowedSnapshotFile(hdr.Name) {
+	safeName, allowed := allowedSnapshotFilename(hdr.Name)
+	if !allowed {
 		return fmt.Errorf("%w: %q", errDisallowedSnapshotFile, hdr.Name)
 	}
 
 	if hdr.Size < 0 || hdr.Size > maxSnapshotEntryBytes {
-		return fmt.Errorf("%w: %q size %d out of bounds", errDisallowedSnapshotFile, hdr.Name, hdr.Size)
+		return fmt.Errorf("%w: %q size %d out of bounds", errDisallowedSnapshotFile, safeName, hdr.Size)
 	}
 
 	limited := io.LimitReader(r, hdr.Size)
 	data, err := io.ReadAll(limited)
 	if err != nil {
-		return fmt.Errorf("read snapshot entry %s: %w", hdr.Name, err)
+		return fmt.Errorf("read snapshot entry %s: %w", safeName, err)
 	}
 
-	//nolint:gosec // G305: hdr.Name is checked against the fixed allowlist above
-	destPath := filepath.Join(stateDir, hdr.Name)
+	destPath := filepath.Join(stateDir, safeName)
 	tmpPath := destPath + restoreTmpSuffix
 	if err := os.WriteFile(tmpPath, data, restoreFilePerm); err != nil {
-		return fmt.Errorf("write restored state file %s: %w", hdr.Name, err)
+		return fmt.Errorf("write restored state file %s: %w", safeName, err)
 	}
 
 	if err := os.Rename(tmpPath, destPath); err != nil {
 		removeBestEffort(tmpPath)
-		return fmt.Errorf("rename restored state file %s: %w", hdr.Name, err)
+		return fmt.Errorf("rename restored state file %s: %w", safeName, err)
 	}
 
 	return nil
