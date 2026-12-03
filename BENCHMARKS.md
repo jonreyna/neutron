@@ -2,6 +2,21 @@
 
 These are measurements against the live Proton Drive service, on a throwaway account. Each section says what was run and what it showed. Newer results go at the top.
 
+## 2026-12-03: node keys locked like Proton's clients
+
+Writer format 2 locks node keys with S2K count byte 96 (65,536 octets of SHA-256), the count on every node key that the web app and the official CLI upload. Format 1 used 224 (16,777,216 octets), so every new file and folder cost two 16 MiB SHA-256 runs. That was most of the CPU gap with the official CLI in the first benchmark below.
+
+Both builds uploaded the same 5,200 files in 350 folders (59.7 MiB, the first 5,200 files of `/usr/include` in sorted order), one after the other, each from an empty store into a new folder, with nothing else running on the machine. Setup is otherwise as below.
+
+| Build | Time | Files a minute | `429`s | Peak RSS | CPU (user) | CPU per file |
+|---|---|---|---|---|---|---|
+| main at b1e4e46 (format 1, count 224) | 9m 58s | 522 | 5 | 87 MiB | 1,530 s | 294 ms |
+| 421f9bd (format 2, count 96) | 8m 44s | 596 | 2 | 68 MiB | 39 s | 7.5 ms |
+
+The official CLI's spot check downloaded 50 sampled files from the format 2 run with matching SHA-1.
+
+CPU time for the format 1 build varies a lot from run to run on this laptop: the first benchmark's 431 s for a similar sample was much lower. The format 2 build is far below either.
+
 ## 2026-12-03: first live benchmark and watch soak
 
 **Setup:**
@@ -59,5 +74,5 @@ A second `neutron sync` of the 5,200-file sample took 7.0 s. Comparing the tree 
 
 ### Open questions
 
-- **neutron uses about seven times the CPU per file of the official CLI:** about 85 ms against 12 ms. It hasn't been profiled yet. The likely cause is the iterated S2K that locks each new node key.
+- **neutron uses about seven times the CPU per file of the official CLI:** about 85 ms against 12 ms. It hasn't been profiled yet. The likely cause is the iterated S2K that locks each new node key. *(Answered above: it was the S2K count.)*
 - **`restore` is slow.** It restored the CLI's 4,052 files at about 90 files a minute, and listed 913 empty folders in 3.6 minutes. It reads one folder at a time.
