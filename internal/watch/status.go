@@ -52,7 +52,12 @@ const (
 	statusFileName = "status.json"
 	// statusFilePerm is the owner-only permission mode for status.json.
 	statusFilePerm = 0o600
-	// StateRunning indicates an active watch daemon.
+	// StateStarting indicates a watch daemon still running its first
+	// reconcile or adding its watches. Changes made now may be missed
+	// until the next reconcile.
+	StateStarting = "starting"
+	// StateRunning indicates an active watch daemon whose watches are in
+	// place.
 	StateRunning = "running"
 	// StateStopped indicates a cleanly stopped watch daemon.
 	StateStopped = "stopped"

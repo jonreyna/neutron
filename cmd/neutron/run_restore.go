@@ -16,6 +16,7 @@ import (
 	"github.com/jonreyna/neutron/internal/drive/download"
 	"github.com/jonreyna/neutron/internal/drive/nodes"
 	"github.com/jonreyna/neutron/internal/pace"
+	"github.com/jonreyna/neutron/internal/pipeline"
 	"github.com/jonreyna/neutron/internal/profile"
 )
 
@@ -42,7 +43,11 @@ func runRestore(ctx context.Context, args []string, proc *process) error {
 // parseRestoreFlags parses and validates flags for "neutron restore".
 func parseRestoreFlags(args []string, stderr io.Writer) (restoreOptions, error) {
 
-	opts := restoreOptions{profile: profile.DefaultName}
+	opts := restoreOptions{
+		profile:            profile.DefaultName,
+		concurrencyFolders: pipeline.DefaultFolderWorkers,
+		concurrencyFiles:   pipeline.DefaultFileWorkers,
+	}
 
 	fs := flag.NewFlagSet("restore", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -51,6 +56,8 @@ func parseRestoreFlags(args []string, stderr io.Writer) (restoreOptions, error) 
 	fs.StringVar(&opts.to, "to", "", "local destination directory")
 	fs.BoolVar(&opts.overwrite, "overwrite", false, "overwrite existing local files whose content differs")
 	fs.BoolVar(&opts.state, "state", false, "restore the profile manifest state snapshot from Drive")
+	fs.IntVar(&opts.concurrencyFolders, "concurrency-folders", opts.concurrencyFolders, "folders listed at once")
+	fs.IntVar(&opts.concurrencyFiles, "concurrency-files", opts.concurrencyFiles, "files downloaded at once")
 	fs.StringVar(&opts.apiURL, "api-url", "", "Proton API base URL override for testing")
 
 	if err := fs.Parse(args); err != nil {
@@ -59,6 +66,10 @@ func parseRestoreFlags(args []string, stderr io.Writer) (restoreOptions, error) 
 
 	if fs.NArg() > 0 {
 		return restoreOptions{}, errorUsage(fmt.Errorf("restore: %w %q", errUnexpectedArgument, fs.Arg(0)))
+	}
+
+	if opts.concurrencyFolders <= 0 || opts.concurrencyFiles <= 0 {
+		return restoreOptions{}, errorUsage(fmt.Errorf("%w: concurrency must be positive", errInvalidRestoreFlag))
 	}
 
 	if err := validateRestoreOptions(&opts); err != nil {
@@ -123,9 +134,11 @@ func executeRestore(ctx context.Context, prof profile.Profile, opts *restoreOpti
 	}
 
 	r := &restorer{
-		nodes:      nodesStore,
-		downloader: downloader,
-		overwrite:  opts.overwrite,
+		nodes:         nodesStore,
+		downloader:    downloader,
+		overwrite:     opts.overwrite,
+		folderWorkers: opts.concurrencyFolders,
+		fileWorkers:   opts.concurrencyFiles,
 	}
 
 	if err := r.restoreNode(ctx, &rootNode, opts.to); err != nil {
@@ -234,10 +247,10 @@ func writeRestoreSummary(w io.Writer, sum *restoreSummary) error {
 	_, err := fmt.Fprintf(
 		w,
 		"completed restore: created %d folders, restored %d files, skipped %d complete, %d bytes\n",
-		sum.dirsCreated,
-		sum.filesRestored,
-		sum.filesSkipped,
-		sum.bytesRestored,
+		sum.dirsCreated.Load(),
+		sum.filesRestored.Load(),
+		sum.filesSkipped.Load(),
+		sum.bytesRestored.Load(),
 	)
 	if err != nil {
 		return fmt.Errorf("write restore summary: %w", err)

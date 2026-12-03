@@ -70,7 +70,7 @@ func (d *Daemon) runReconcile(ctx context.Context) error {
 	d.destRootID = rootNode.ID
 	d.status.Reconciles++
 	d.status.LastReconcile = time.Now().UTC()
-	d.syncStatusFromState(ctx, StateRunning)
+	d.syncStatusFromState(ctx, d.status.State)
 
 	return nil
 }
