@@ -1,6 +1,7 @@
 package drivetest
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -281,6 +282,8 @@ func newAuthState(cfg *AccountConfig, maxSpace int64) (*authState, *pgp.Key, err
 		user:              fixtures.user,
 		addresses:         fixtures.addresses,
 		salts:             fixtures.salts,
+		keyPassphrase:     fixtures.keyPassphrase,
+		forks:             make(map[string]*forkRecord),
 		challenges:        make(map[string]*srp.ServerSession),
 		sessions:          make(map[string]*authSession),
 	}, fixtures.addressKey, nil
@@ -354,6 +357,7 @@ func buildAccountFixtures(
 
 	fixtures := assembleAccountFixtures(username, userArmored, &addrKeyInfo, keySalt, maxSpace, cfg)
 	fixtures.addressKey = addrKey
+	fixtures.keyPassphrase = bytes.Clone(saltedPass)
 
 	return fixtures, nil
 }
@@ -546,6 +550,10 @@ func unreadableFixtureKeys(prefix string) []api.AccountKeyInfo {
 // routeAuth dispatches /auth/v4/* and /core/v4/* requests. It returns true
 // when the path was handled.
 func (s *Server) routeAuth(w http.ResponseWriter, r *http.Request) bool {
+
+	if s.routeFork(w, r) {
+		return true
+	}
 
 	switch r.Method + " " + r.URL.Path {
 	case http.MethodPost + " /auth/v4/info":

@@ -16,5 +16,7 @@
 //
 // [Server.ConfigureAccount] enables Proton's SRP-6a login, TOTP 2FA,
 // two-password mode, token rotation, key salts, and throwaway OpenPGP user
-// and address keys backed by [internal/srp] and [internal/pgp].
+// and address keys backed by [internal/srp] and [internal/pgp]. It also
+// serves session forks, the browser sign-in of Proton's official CLI:
+// [Server.ApproveSignIn] plays the user signing in on the account page.
 package drivetest

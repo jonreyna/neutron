@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/url"
 )
 
 // AuthInfo initiates an SRP-6a login challenge via POST /auth/v4/info.
@@ -39,6 +40,27 @@ func (c *Client) AuthRefresh(ctx context.Context, req *AuthRefreshRequest) (Auth
 
 	var resp AuthRefreshResponse
 	err := c.DoJSON(ctx, http.MethodPost, "auth/v4/refresh", req, &resp)
+
+	return resp, err
+}
+
+// StartSessionFork starts signing in through a browser via
+// GET /auth/v4/sessions/forks. It needs no session.
+func (c *Client) StartSessionFork(ctx context.Context) (ForkStartResponse, error) {
+
+	var resp ForkStartResponse
+	err := c.DoJSON(ctx, http.MethodGet, "auth/v4/sessions/forks", nil, &resp)
+
+	return resp, err
+}
+
+// ForkedSession fetches the child session of the fork named selector via
+// GET /auth/v4/sessions/forks/{selector}. Proton answers 422 until the
+// user has signed in on the account page, and serves the session once.
+func (c *Client) ForkedSession(ctx context.Context, selector string) (ForkedSessionResponse, error) {
+
+	var resp ForkedSessionResponse
+	err := c.DoJSON(ctx, http.MethodGet, "auth/v4/sessions/forks/"+url.PathEscape(selector), nil, &resp)
 
 	return resp, err
 }

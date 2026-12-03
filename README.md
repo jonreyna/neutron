@@ -40,6 +40,16 @@ mailbox password if the account has two. The session goes to
 neutron login --username you@proton.me
 ```
 
+If Proton asks for a CAPTCHA (exit code 5), sign in through the browser
+instead, the way Proton's official CLI does. `neutron login --browser` prints
+a URL for Proton's account page. Open it on any device and sign in there; the
+page handles the password, two-factor code and CAPTCHA, and neutron never sees
+the password. neutron waits up to 10 minutes for the sign-in.
+
+```bash
+neutron login --browser
+```
+
 `neutron probe` checks that uploads work against the live service before
 neutron touches real data. It creates a `probe-<UTC time>` folder under
 `--dest` and checks, in order, that:

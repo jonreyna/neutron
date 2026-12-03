@@ -91,6 +91,8 @@ func exitCodeFor() []struct {
 		{account.ErrNoKeysUnlocked, exitAuth},
 		{account.ErrSessionExpired, exitAuth},
 		{account.ErrInvalidSession, exitAuth},
+		{account.ErrBrowserSignInTimedOut, exitAuth},
+		{account.ErrForkPayload, exitAuth},
 		{profile.ErrNoSession, exitAuth},
 		{profile.ErrSessionNotPrivate, exitAuth},
 		{profile.ErrLocked, exitLocked},

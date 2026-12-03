@@ -33,3 +33,11 @@ var ErrNoKeysUnlocked = errors.New("no keys unlocked")
 // ErrSessionExpired reports a refresh token rejected by /auth/v4/refresh,
 // requiring the user to log in again.
 var ErrSessionExpired = errors.New("session expired")
+
+// ErrBrowserSignInTimedOut reports that nobody finished signing in on
+// Proton's account page before [LoginBrowserInput.Timeout] ran out.
+var ErrBrowserSignInTimedOut = errors.New("browser sign in timed out")
+
+// ErrForkPayload reports a fork payload from Proton's account page that
+// doesn't decrypt with this client's key or holds no key passphrase.
+var ErrForkPayload = errors.New("fork payload")

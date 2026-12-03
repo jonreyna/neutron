@@ -41,6 +41,12 @@ type authState struct {
 	addresses []api.AddressInfo
 	// salts is the KeySaltInfo slice returned by GET /core/v4/keys/salts.
 	salts []api.KeySaltInfo
+	// keyPassphrase is the salted key passphrase a session fork hands to
+	// the client.
+	keyPassphrase []byte
+	// forks maps fork selectors to session forks started on
+	// GET /auth/v4/sessions/forks.
+	forks map[string]*forkRecord
 	// challenges maps SRPSession handles to active srp.ServerSession state.
 	challenges map[string]*srp.ServerSession
 	// sessions maps session UID to authSession state.

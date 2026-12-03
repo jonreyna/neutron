@@ -17,7 +17,12 @@ const (
 	logKeyKeyID = "key_id"
 	// logKeyAddressID is the slog attribute key for Proton address IDs.
 	logKeyAddressID = "address_id"
+	// logKeyError is the slog attribute key for why a key was skipped.
+	logKeyError = "error"
 )
+
+// errNoActiveKeys reports an address with no active keys to unlock.
+var errNoActiveKeys = errors.New("no active keys")
 
 // Unlock fetches /core/v4/users and /core/v4/addresses through client and
 // unlocks the user's account keyring and address keyrings with
@@ -73,36 +78,9 @@ func unlockAccountKeys(
 		return cmp.Compare(a.Order, b.Order)
 	})
 
-	unlockedAddrs := make([]Address, 0, len(sorted))
-	primarySet := false
-
-	for _, addr := range sorted {
-		addrKR, ok := unlockAddressKeyring(ctx, addr.ID, addr.Keys, keyPassphrase, userKR, logger)
-		if !ok {
-			continue
-		}
-
-		isPrimary := !primarySet && addr.Status == api.AddressStatusEnabled
-		if isPrimary {
-			primarySet = true
-		}
-
-		unlockedAddrs = append(unlockedAddrs, Address{
-			ID:          addr.ID,
-			Email:       addr.Email,
-			DisplayName: addr.DisplayName,
-			Order:       addr.Order,
-			Primary:     isPrimary,
-			Keyring:     addrKR,
-		})
-	}
-
-	if len(unlockedAddrs) == 0 {
-		return nil, fmt.Errorf("%w: failed to unlock any address keys", ErrNoKeysUnlocked)
-	}
-
-	if !primarySet {
-		unlockedAddrs[0].Primary = true
+	unlockedAddrs, err := unlockAddresses(ctx, sorted, keyPassphrase, userKR, logger)
+	if err != nil {
+		return nil, err
 	}
 
 	return &Keyrings{
@@ -161,9 +139,82 @@ func unlockUserKeyring(
 	return nil, fmt.Errorf("%w: failed to unlock any user keys", ErrNoKeysUnlocked)
 }
 
+// unlockAddresses unlocks the keyring of every address in sorted that
+// has a key that unlocks, marking the first enabled one as primary (or the
+// first one, if none is enabled). It returns [ErrNoKeysUnlocked] with the
+// first failure when no address unlocks.
+func unlockAddresses(
+	ctx context.Context,
+	sorted []api.AddressInfo,
+	keyPassphrase []byte,
+	userKR *pgp.Keyring,
+	logger *slog.Logger,
+) ([]Address, error) {
+
+	unlocked := make([]Address, 0, len(sorted))
+	primarySet := false
+
+	var (
+		firstErr   error
+		activeKeys int
+	)
+
+	for _, addr := range sorted {
+		activeKeys += len(orderedActiveKeys(addr.Keys))
+
+		addrKR, err := unlockAddressKeyring(ctx, addr.ID, addr.Keys, keyPassphrase, userKR, logger)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+
+			continue
+		}
+
+		isPrimary := !primarySet && addr.Status == api.AddressStatusEnabled
+		if isPrimary {
+			primarySet = true
+		}
+
+		unlocked = append(unlocked, Address{
+			ID:          addr.ID,
+			Email:       addr.Email,
+			DisplayName: addr.DisplayName,
+			Order:       addr.Order,
+			Primary:     isPrimary,
+			Keyring:     addrKR,
+		})
+	}
+
+	if len(unlocked) == 0 {
+		return nil, noAddressUnlocked(len(sorted), activeKeys, firstErr)
+	}
+
+	if !primarySet {
+		unlocked[0].Primary = true
+	}
+
+	return unlocked, nil
+}
+
+// noAddressUnlocked returns the [ErrNoKeysUnlocked] error for an account
+// where no address key unlocked, with the counts seen and the first
+// failure, if any.
+func noAddressUnlocked(addresses, activeKeys int, firstErr error) error {
+
+	if firstErr != nil {
+		return fmt.Errorf("%w: failed to unlock any address keys (%d addresses, %d active keys); first: %w",
+			ErrNoKeysUnlocked, addresses, activeKeys, firstErr)
+	}
+
+	return fmt.Errorf("%w: failed to unlock any address keys (%d addresses, %d active keys)",
+		ErrNoKeysUnlocked, addresses, activeKeys)
+}
+
 // unlockAddressKeyring unlocks all active keys for one address (primary
 // first), decrypting and verifying migrated key tokens with userKR when
-// present.
+// present. When none unlocks, it returns the first key's error, naming the
+// address and key, or [errNoActiveKeys].
 func unlockAddressKeyring(
 	ctx context.Context,
 	addressID string,
@@ -171,10 +222,12 @@ func unlockAddressKeyring(
 	keyPassphrase []byte,
 	userKR *pgp.Keyring,
 	logger *slog.Logger,
-) (*pgp.Keyring, bool) {
+) (*pgp.Keyring, error) {
 
 	active := orderedActiveKeys(keys)
 	unlocked := make([]*pgp.Key, 0, len(active))
+
+	var firstErr error
 
 	for i := range active {
 		info := &active[i]
@@ -185,7 +238,12 @@ func unlockAddressKeyring(
 				"skipped unreadable address key",
 				slog.String(logKeyAddressID, addressID),
 				slog.String(logKeyKeyID, info.ID),
+				slog.String(logKeyError, err.Error()),
 			)
+
+			if firstErr == nil {
+				firstErr = fmt.Errorf("address %s key %s: %w", addressID, info.ID, err)
+			}
 
 			continue
 		}
@@ -194,10 +252,14 @@ func unlockAddressKeyring(
 	}
 
 	if len(unlocked) == 0 {
-		return nil, false
+		if firstErr != nil {
+			return nil, firstErr
+		}
+
+		return nil, fmt.Errorf("address %s: %w", addressID, errNoActiveKeys)
 	}
 
-	return &pgp.Keyring{Keys: unlocked}, true
+	return &pgp.Keyring{Keys: unlocked}, nil
 }
 
 // unlockAddressKey unlocks one address key, using its decrypted and

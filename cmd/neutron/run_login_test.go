@@ -144,6 +144,77 @@ func TestRunLogin(t *testing.T) {
 	}
 }
 
+// TestRunLoginBrowser checks neutron login --browser against the fake
+// server: it prints the disclosure and a sign-in URL, takes the session
+// once the user signs in, and writes the session file.
+func TestRunLoginBrowser(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		account drivetest.AccountConfig
+		args    []string
+	}{
+		{
+			name:    "default profile",
+			account: drivetest.AccountConfig{Username: "alice@proton.me", Password: "pw", RequireAuth: true},
+		},
+		{
+			name: "two passwords and two factor, named profile",
+			account: drivetest.AccountConfig{
+				Username:        "alice@proton.me",
+				Password:        "pw",
+				MailboxPassword: "mailbox",
+				TOTPCode:        "123456",
+				RequireAuth:     true,
+			},
+			args: []string{"--profile", "work"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			srv := newLoginServer(t, &tc.account)
+			env := newTestEnv(t)
+			stderr := &stderrSignIn{srv: srv}
+			var stdout bytes.Buffer
+			proc := newTestProcess(t, "", env, &stdout, &bytes.Buffer{})
+			proc.stderr = stderr
+			args := append([]string{"login", "--browser", "--api-url", srv.URL()}, tc.args...)
+
+			if err := run(t.Context(), args, proc); err != nil {
+				t.Fatalf("run: %v (stderr: %s)", err, &stderr.buf)
+			}
+
+			if stderr.err != nil {
+				t.Fatalf("ApproveSignIn: %v", stderr.err)
+			}
+
+			for _, want := range []string{account.Disclosure, "Open this URL in a browser", "https://account.proton.me/desktop/login?"} {
+				if !strings.Contains(stderr.buf.String(), want) {
+					t.Errorf("stderr = %q, want it to contain %q", &stderr.buf, want)
+				}
+			}
+
+			if strings.Contains(stderr.buf.String(), "Password: ") {
+				t.Errorf("stderr = %q, want no password prompt", &stderr.buf)
+			}
+
+			prof := testProfile(t, args, env)
+			want := "logged in through the browser and wrote " + prof.SessionPath() + "\n"
+			if stdout.String() != want {
+				t.Errorf("stdout = %q, want %q", &stdout, want)
+			}
+
+			assertSessionFile(t, prof)
+		})
+	}
+}
+
 // newLoginServer starts a fake Drive server with the account in cfg.
 func newLoginServer(t *testing.T, cfg *drivetest.AccountConfig) *drivetest.Server {
 

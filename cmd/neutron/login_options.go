@@ -6,6 +6,9 @@ type loginOptions struct {
 	profile string
 	// username is the Proton username or email; empty prompts for it.
 	username string
+	// browser signs in through Proton's account page in a browser
+	// instead of prompting for the password.
+	browser bool
 	// apiURL overrides Proton's API base URL; empty uses production.
 	apiURL string
 }
