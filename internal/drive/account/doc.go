@@ -9,6 +9,12 @@
 // the user for credentials and persist the returned [Session] JSON with
 // 0600 permissions.
 //
+// [LoginBrowser] signs in the way Proton's official CLI does, through a
+// session fork: it shows a URL for Proton's account page, the user signs in
+// there (the page handles two factor authentication and CAPTCHAs), and the
+// page hands back a child session and the salted key passphrase, encrypted
+// with a key that only ever travels in the URL's fragment.
+//
 // [Client] wraps a [Session] and provides a pre-configured [*api.Client]
 // whose 401 refresh hook uses [syncx.SingleFlight] so concurrent
 // unauthorized responses trigger at most one POST /auth/v4/refresh request.

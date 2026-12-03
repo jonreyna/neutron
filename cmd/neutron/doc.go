@@ -12,9 +12,13 @@
 //
 // login signs in to Proton and writes the profile's session file:
 //
-//	neutron login [--profile NAME] [--username USER] [--api-url URL]
+//	neutron login [--profile NAME] [--username USER] [--browser] [--api-url URL]
 //
-// It prints Proton's third-party disclosure, then prompts on stderr for the
+// With --browser it signs in the way Proton's official CLI does: it prints
+// a URL for Proton's account page, where the user signs in (password, two
+// factor and any CAPTCHA), and waits up to 10 minutes for that session.
+// neutron never sees the password. Without --browser it prints Proton's
+// third-party disclosure, then prompts on stderr for the
 // username (unless --username gives it), the password, a two-factor code,
 // and the mailbox password, as the account needs them. On a terminal the
 // passwords are read with echo off; otherwise every answer is read as one

@@ -17,4 +17,7 @@ type accountFixtures struct {
 	// addressKey is the unlocked primary address key for bootstrapping the
 	// fake Drive root share and folder.
 	addressKey *pgp.Key
+	// keyPassphrase is the salted key passphrase that unlocks the user
+	// key, which a session fork hands to the client.
+	keyPassphrase []byte
 }
