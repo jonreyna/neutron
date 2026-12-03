@@ -17,6 +17,7 @@ import (
 	"github.com/jonreyna/neutron/internal/drive/account"
 	"github.com/jonreyna/neutron/internal/drive/api"
 	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
+	"github.com/jonreyna/neutron/internal/drive/events"
 	"github.com/jonreyna/neutron/internal/drive/nodes"
 	"github.com/jonreyna/neutron/internal/drive/upload"
 	"github.com/jonreyna/neutron/internal/filter"
@@ -97,6 +98,7 @@ func parseSyncFlags(args []string, stderr io.Writer) (syncOptions, map[string]bo
 		profile:            profile.DefaultName,
 		onChangeRaw:        policyRevision,
 		onConflictRaw:      policySkip,
+		maxDelete:          pipeline.DefaultMaxDelete,
 		concurrencyFolders: pipeline.DefaultFolderWorkers,
 		concurrencyFiles:   pipeline.DefaultFileWorkers,
 		concurrencyBlocks:  pace.DefaultStorageInitial,
@@ -131,6 +133,8 @@ func registerSyncFlags(fs *flag.FlagSet, opts *syncOptions) {
 	fs.StringVar(&opts.excludeFrom, "exclude-from", "", "path to file containing exclude patterns")
 	fs.StringVar(&opts.onChangeRaw, "on-change", opts.onChangeRaw, "changed-file policy: revision or skip")
 	fs.StringVar(&opts.onConflictRaw, "on-conflict", opts.onConflictRaw, "conflict policy: skip or revision")
+	fs.BoolVar(&opts.deleteItems, "delete", false, "move locally deleted remote items to Drive trash")
+	fs.IntVar(&opts.maxDelete, "max-delete", opts.maxDelete, "abort delete pass if more than N items would be trashed")
 	fs.IntVar(&opts.concurrencyFolders, "concurrency-folders", opts.concurrencyFolders, "folder worker concurrency")
 	fs.IntVar(&opts.concurrencyFiles, "concurrency-files", opts.concurrencyFiles, "file worker concurrency")
 	fs.IntVar(&opts.concurrencyBlocks, "concurrency-blocks", opts.concurrencyBlocks, "storage block concurrency")
@@ -188,23 +192,30 @@ func setStringDefault(dst *string, fallback string, setFlags map[string]bool, fl
 	}
 }
 
-// applyNumericDefaults merges unset concurrency and buffer fields from cfg.
+// applyNumericDefaults merges unset concurrency, buffer, and delete fields
+// from cfg.
 func applyNumericDefaults(cfg *profile.FileConfig, opts *syncOptions, setFlags map[string]bool) {
 
-	if !setFlags["concurrency-folders"] && cfg.ConcurrencyFolders > 0 {
-		opts.concurrencyFolders = cfg.ConcurrencyFolders
-	}
-
-	if !setFlags["concurrency-files"] && cfg.ConcurrencyFiles > 0 {
-		opts.concurrencyFiles = cfg.ConcurrencyFiles
-	}
-
-	if !setFlags["concurrency-blocks"] && cfg.ConcurrencyBlocks > 0 {
-		opts.concurrencyBlocks = cfg.ConcurrencyBlocks
-	}
+	setIntDefault(&opts.concurrencyFolders, cfg.ConcurrencyFolders, setFlags, "concurrency-folders")
+	setIntDefault(&opts.concurrencyFiles, cfg.ConcurrencyFiles, setFlags, "concurrency-files")
+	setIntDefault(&opts.concurrencyBlocks, cfg.ConcurrencyBlocks, setFlags, "concurrency-blocks")
+	setIntDefault(&opts.maxDelete, cfg.MaxDelete, setFlags, "max-delete")
 
 	if !setFlags["max-buffer-bytes"] && cfg.MaxBufferBytes > 0 {
 		opts.maxBufferBytes = cfg.MaxBufferBytes
+	}
+
+	if !setFlags["delete"] && cfg.Delete {
+		opts.deleteItems = true
+	}
+}
+
+// setIntDefault assigns fallback to dst when flagName was not explicitly set
+// and fallback is positive.
+func setIntDefault(dst *int, fallback int, setFlags map[string]bool, flagName string) {
+
+	if !setFlags[flagName] && fallback > 0 {
+		*dst = fallback
 	}
 }
 
@@ -226,6 +237,10 @@ func validateSyncOptions(opts *syncOptions, stateDir string) error {
 	if opts.concurrencyFolders <= 0 || opts.concurrencyFiles <= 0 ||
 		opts.concurrencyBlocks <= 0 || opts.maxBufferBytes <= 0 {
 		return fmt.Errorf("%w: concurrency and --max-buffer-bytes must be positive", errInvalidSyncFlag)
+	}
+
+	if opts.maxDelete <= 0 {
+		return fmt.Errorf("%w: --max-delete must be positive", errInvalidSyncFlag)
 	}
 
 	return nil
@@ -433,7 +448,15 @@ func buildDriveBackend(
 		return nil, fmt.Errorf("create upload client: %w", err)
 	}
 
-	return pipeline.NewDriveBackend(nodesStore, uploader, nil), nil
+	evClient, err := events.New(&events.Config{
+		API:   acct.APIClient(),
+		Nodes: nodesStore,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create events client: %w", err)
+	}
+
+	return pipeline.NewDriveBackend(nodesStore, uploader, nil).WithEvents(evClient), nil
 }
 
 // runSyncWithStore runs one sync pass using an open manifest store and
@@ -476,6 +499,8 @@ func runSyncWithStore(
 		MaxBufferBytes: opts.maxBufferBytes,
 		OnChange:       opts.onChange,
 		OnConflict:     opts.onConflict,
+		Delete:         opts.deleteItems,
+		MaxDelete:      opts.maxDelete,
 		DryRun:         opts.dryRun,
 		Observer:       buildSyncObserver(skipWriter),
 	})

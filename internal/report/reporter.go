@@ -137,10 +137,15 @@ func WriteSummary(w io.Writer, sum *pipeline.Summary, mode SummaryMode, bench *B
 		verb = "completed dry run"
 	}
 
+	trashedPart := ""
+	if sum.Trashed > 0 {
+		trashedPart = fmt.Sprintf(", trashed %d", sum.Trashed)
+	}
+
 	_, err := fmt.Fprintf(
 		w,
 		"%s: created %d folders, uploaded %d files, revised %d, adopted %d, "+
-			"unchanged %d, skipped %d, excluded %d, conflicts %d, failed %d\n",
+			"unchanged %d, skipped %d, excluded %d, conflicts %d%s, failed %d\n",
 		verb,
 		sum.DirsCreated,
 		sum.FilesUploaded,
@@ -150,6 +155,7 @@ func WriteSummary(w io.Writer, sum *pipeline.Summary, mode SummaryMode, bench *B
 		sum.Skipped,
 		sum.Excluded,
 		sum.FilesSkippedConflict,
+		trashedPart,
 		sum.DirsFailed+sum.FilesFailed,
 	)
 	if err != nil {

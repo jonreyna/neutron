@@ -25,6 +25,10 @@ type FileConfig struct {
 	OnChange string `json:"on_change,omitempty"`
 	// OnConflict selects default conflict policy ("skip" or "revision").
 	OnConflict string `json:"on_conflict,omitempty"`
+	// Delete moves locally deleted items to Proton Drive trash by default.
+	Delete bool `json:"delete,omitempty"`
+	// MaxDelete overrides the default 100-item delete abort cap.
+	MaxDelete int `json:"max_delete,omitempty"`
 	// ConcurrencyFolders overrides the default folder worker count.
 	ConcurrencyFolders int `json:"concurrency_folders,omitempty"`
 	// ConcurrencyFiles overrides the default file worker count.

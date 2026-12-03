@@ -13,3 +13,7 @@ var ErrMissingStore = errors.New("missing store")
 
 // ErrMissingSource reports an empty [Config.Source] when opening local files.
 var ErrMissingSource = errors.New("missing source")
+
+// ErrMaxDeleteExceeded reports that locally deleted items exceeded MaxDelete
+// and the deletion pass aborted before trashing anything.
+var ErrMaxDeleteExceeded = errors.New("max delete exceeded")

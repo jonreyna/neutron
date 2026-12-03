@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 
 	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
+	"github.com/jonreyna/neutron/internal/drive/events"
+	"github.com/jonreyna/neutron/internal/store"
 	"github.com/jonreyna/neutron/internal/syncx"
 )
 
@@ -45,6 +47,24 @@ type runState struct {
 	// externalWriterID caches the registered "external" adoption writer ID.
 	externalWriterID uint32
 
+	// verifyAll forces one full destination verification when the saved
+	// event cursor expired before the walk.
+	verifyAll bool
+	// runStartCursor records the volume event cursor immediately before
+	// this run's walk began.
+	runStartCursor string
+
+	// deleteMu guards deleteCandidates.
+	deleteMu sync.Mutex
+	// deleteCandidates holds locally deleted tracked items for rule 5.
+	deleteCandidates []store.Entry
+
+	// ownMu guards ownTouched.
+	ownMu sync.Mutex
+	// ownTouched records remote node IDs created, revised, or trashed by
+	// this run so post-run cursor advancement ignores our own writes.
+	ownTouched map[string]struct{}
+
 	// dirsCreated counts newly created remote folders.
 	dirsCreated atomic.Int64
 	// dirsSynced counts reused existing remote folders.
@@ -73,6 +93,14 @@ type runState struct {
 	skipped atomic.Int64
 	// locallyDeleted counts tracked records absent locally.
 	locallyDeleted atomic.Int64
+	// trashed counts remote items moved to Proton Drive trash.
+	trashed atomic.Int64
+	// deletesAborted reports whether MaxDelete aborted the deletion pass.
+	deletesAborted atomic.Bool
+	// eventsPolled counts Drive events fetched in rule 0.
+	eventsPolled atomic.Int64
+	// fullVerify reports whether cursor expiry triggered full verification.
+	fullVerify atomic.Bool
 	// bytesUploaded counts total plaintext bytes uploaded or revised.
 	bytesUploaded atomic.Int64
 	// peakBufferBytes records the high-water mark of budget.Used().
@@ -131,6 +159,69 @@ func (st *runState) deferChanged(task *fileTask) {
 	st.changedMu.Unlock()
 }
 
+// addDeleteCandidates appends locally deleted tracked entries that have a
+// remote node ID and are not already marked trashed.
+func (st *runState) addDeleteCandidates(entries []store.Entry) {
+
+	st.deleteMu.Lock()
+	for i := range entries {
+		e := entries[i]
+		if e.Record.NodeID == "" || e.Record.Status == store.StatusTrashed {
+			continue
+		}
+
+		st.deleteCandidates = append(st.deleteCandidates, e)
+	}
+
+	st.deleteMu.Unlock()
+}
+
+// takeDeleteCandidates returns and clears the collected rule-5 candidates.
+func (st *runState) takeDeleteCandidates() []store.Entry {
+
+	st.deleteMu.Lock()
+	out := st.deleteCandidates
+	st.deleteCandidates = nil
+	st.deleteMu.Unlock()
+
+	return out
+}
+
+// markOwnTouched records nodeID as written by this run.
+func (st *runState) markOwnTouched(nodeID string) {
+
+	if nodeID == "" {
+		return
+	}
+
+	st.ownMu.Lock()
+	st.ownTouched[nodeID] = struct{}{}
+	st.ownMu.Unlock()
+}
+
+// filterExternalEventIDs returns unique LinkIDs from evs that were not
+// produced by this run's own writes.
+func (st *runState) filterExternalEventIDs(evs []events.Event) []string {
+
+	st.ownMu.Lock()
+	defer st.ownMu.Unlock()
+
+	var out []string
+	for _, ev := range evs {
+		if ev.LinkID == "" {
+			continue
+		}
+
+		if _, own := st.ownTouched[ev.LinkID]; own {
+			continue
+		}
+
+		out = append(out, ev.LinkID)
+	}
+
+	return out
+}
+
 // snapshot builds the final [Summary] from st's counters and failures.
 func (st *runState) snapshot() Summary {
 
@@ -154,6 +245,10 @@ func (st *runState) snapshot() Summary {
 		NowExcluded:          st.nowExcluded.Load(),
 		Skipped:              st.skipped.Load(),
 		LocallyDeleted:       st.locallyDeleted.Load(),
+		Trashed:              st.trashed.Load(),
+		DeletesAborted:       st.deletesAborted.Load(),
+		EventsPolled:         st.eventsPolled.Load(),
+		FullVerify:           st.fullVerify.Load(),
 		BytesUploaded:        st.bytesUploaded.Load(),
 		PeakBufferBytes:      st.peakBufferBytes.Load(),
 		Failures:             fails,

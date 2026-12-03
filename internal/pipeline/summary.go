@@ -31,6 +31,16 @@ type Summary struct {
 	Skipped int64
 	// LocallyDeleted counts tracked records absent locally and not excluded.
 	LocallyDeleted int64
+	// Trashed counts remote files and folders moved to Proton trash.
+	Trashed int64
+	// DeletesAborted reports whether MaxDelete stopped the deletion pass
+	// before any remote items were trashed.
+	DeletesAborted bool
+	// EventsPolled counts Drive volume events processed before the walk.
+	EventsPolled int64
+	// FullVerify reports whether an expired event cursor forced a full
+	// verification pass on this run.
+	FullVerify bool
 	// BytesUploaded counts total plaintext bytes uploaded or revised.
 	BytesUploaded int64
 	// PeakBufferBytes is the maximum byte budget held in flight at once.
