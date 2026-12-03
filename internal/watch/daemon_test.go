@@ -379,6 +379,183 @@ func TestWatchMoveAcrossFoldersUsesZeroBlockUploads(t *testing.T) {
 	}
 }
 
+// TestWatchRenameCarriesPendingChanges verifies an edit, create or delete
+// still waiting for its quiet period is applied at the new path when the
+// file or its folder is renamed before the change is sent.
+func TestWatchRenameCarriesPendingChanges(t *testing.T) {
+
+	t.Parallel()
+
+	edited := []byte("edited after the first sync")
+
+	tests := []struct {
+		name string
+		// change edits the tree, just before the rename.
+		change func(t *testing.T, fx *watchFixture)
+		// oldRel and newRel are the source-relative paths renamed.
+		oldRel, newRel string
+		// wantDir and wantName are the manifest key checked afterward.
+		wantDir, wantName string
+		// wantSize is the record's size, or -1 when the record must be gone.
+		wantSize int64
+	}{
+		{
+			name:     "file edited then renamed",
+			change:   func(t *testing.T, fx *watchFixture) { t.Helper(); fx.writeFile(t, "a/one.txt", edited) },
+			oldRel:   "a/one.txt",
+			newRel:   "a/renamed.txt",
+			wantDir:  "a",
+			wantName: "renamed.txt",
+			wantSize: int64(len(edited)),
+		},
+		{
+			name:     "file edited then its folder renamed",
+			change:   func(t *testing.T, fx *watchFixture) { t.Helper(); fx.writeFile(t, "a/sub/two.txt", edited) },
+			oldRel:   "a/sub",
+			newRel:   "a/sub-renamed",
+			wantDir:  "a/sub-renamed",
+			wantName: "two.txt",
+			wantSize: int64(len(edited)),
+		},
+		{
+			name:     "file created then its folder renamed",
+			change:   func(t *testing.T, fx *watchFixture) { t.Helper(); fx.writeFile(t, "a/sub/three.txt", edited) },
+			oldRel:   "a/sub",
+			newRel:   "a/sub-renamed",
+			wantDir:  "a/sub-renamed",
+			wantName: "three.txt",
+			wantSize: int64(len(edited)),
+		},
+		{
+			name: "file deleted then its folder renamed",
+			change: func(t *testing.T, fx *watchFixture) {
+
+				t.Helper()
+
+				if err := os.Remove(filepath.Join(fx.sourceDir, "a", "sub", "two.txt")); err != nil {
+					t.Fatalf("remove two.txt: %v", err)
+				}
+			},
+			oldRel:   "a/sub",
+			newRel:   "a/sub-renamed",
+			wantDir:  "a/sub-renamed",
+			wantName: "two.txt",
+			wantSize: -1,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx, _ := newWatchFixture(t, nil)
+			fx.writeFile(t, "a/one.txt", []byte("one"))
+			fx.writeFile(t, "a/sub/two.txt", []byte("two"))
+
+			_, wait := startDaemon(t, &watch.Config{
+				Profile:        "rename-pending-test",
+				Source:         fx.sourceDir,
+				Dest:           "/my-files/watch-rename-pending",
+				StateDir:       fx.stateDir,
+				Store:          fx.manifest,
+				Backend:        fx.backend,
+				QuietPeriod:    2 * time.Second,
+				MaxDelay:       10 * time.Second,
+				RemotePoll:     time.Hour,
+				ReconcileEvery: time.Hour,
+				Delete:         true,
+			})
+
+			tc.change(t, fx)
+
+			oldAbs := filepath.Join(fx.sourceDir, filepath.FromSlash(tc.oldRel))
+			newAbs := filepath.Join(fx.sourceDir, filepath.FromSlash(tc.newRel))
+			if err := os.Rename(oldAbs, newAbs); err != nil {
+				t.Fatalf("rename %s: %v", tc.oldRel, err)
+			}
+
+			waitUntil(t, "pending change applied at the new path", func() bool {
+
+				rec, err := fx.manifest.Get(tc.wantDir, tc.wantName)
+				if tc.wantSize < 0 {
+					st, stErr := watch.ReadStatus(fx.stateDir)
+					return stErr == nil && st.Moves >= 1 && st.Deletes >= 1 && err != nil
+				}
+
+				return err == nil && rec.Size == tc.wantSize
+			})
+
+			if err := wait(); err != nil {
+				t.Fatalf("wait: %v", err)
+			}
+		})
+	}
+}
+
+// TestWatchRenameDuringUploadUploadsTheRest verifies the files of a new
+// folder still get uploaded when the folder is renamed while the daemon is
+// partway through uploading them.
+func TestWatchRenameDuringUploadUploadsTheRest(t *testing.T) {
+
+	t.Parallel()
+
+	fx, _ := newWatchFixture(t, nil)
+	wrapped := &backendRenameAfterUpload{
+		BackendInterface: fx.backend,
+		oldDir:           filepath.Join(fx.sourceDir, "incoming"),
+		newDir:           filepath.Join(fx.sourceDir, "renamed"),
+	}
+
+	_, wait := startDaemon(t, &watch.Config{
+		Profile:        "rename-during-upload-test",
+		Source:         fx.sourceDir,
+		Dest:           "/my-files/watch-rename-upload",
+		StateDir:       fx.stateDir,
+		Store:          fx.manifest,
+		Backend:        wrapped,
+		QuietPeriod:    100 * time.Millisecond,
+		MaxDelay:       time.Second,
+		RemotePoll:     time.Hour,
+		ReconcileEvery: time.Hour,
+	})
+
+	names := []string{"f0.txt", "f1.txt", "f2.txt", "f3.txt", "f4.txt"}
+	staged := filepath.Join(t.TempDir(), "incoming")
+	if err := os.Mkdir(staged, 0o750); err != nil {
+		t.Fatalf("mkdir staged: %v", err)
+	}
+
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(staged, name), []byte(name), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+
+	if err := os.Rename(staged, wrapped.oldDir); err != nil {
+		t.Fatalf("move staged folder in: %v", err)
+	}
+
+	waitUntil(t, "every file uploaded under the new folder name", func() bool {
+
+		for _, name := range names {
+			if _, err := fx.manifest.Get("renamed", name); err != nil {
+				return false
+			}
+		}
+
+		return true
+	})
+
+	if err, ok := wrapped.renameErr.Load().(error); ok {
+		t.Fatalf("rename during upload: %v", err)
+	}
+
+	if err := wait(); err != nil {
+		t.Fatalf("wait: %v", err)
+	}
+}
+
 // TestWatchNewDirWithPreexistingFilesUploadsAll verifies files already
 // present inside a newly created or moved-in directory are uploaded.
 func TestWatchNewDirWithPreexistingFilesUploadsAll(t *testing.T) {
