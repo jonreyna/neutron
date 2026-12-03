@@ -556,6 +556,47 @@ func TestWatchRenameDuringUploadUploadsTheRest(t *testing.T) {
 	}
 }
 
+// TestWatchReportsRunningOnlyAfterWatchesAreAdded verifies status.json
+// doesn't say running while the daemon is still adding its watches, since
+// a change made then would be missed until the next reconcile. It is one
+// startup sequence, so it has no table.
+func TestWatchReportsRunningOnlyAfterWatchesAreAdded(t *testing.T) {
+
+	t.Parallel()
+
+	fx, _ := newWatchFixture(t, nil)
+	fx.writeFile(t, "a/one.txt", []byte("one"))
+
+	probe := &watcherStatusOnAdd{WatcherInterface: newInjectableWatcher(t), stateDir: fx.stateDir}
+
+	_, wait := startDaemon(t, &watch.Config{
+		Profile:        "starting-state-test",
+		Source:         fx.sourceDir,
+		Dest:           "/my-files/watch-starting",
+		StateDir:       fx.stateDir,
+		Store:          fx.manifest,
+		Backend:        fx.backend,
+		Watcher:        probe,
+		QuietPeriod:    100 * time.Millisecond,
+		MaxDelay:       time.Second,
+		RemotePoll:     time.Hour,
+		ReconcileEvery: time.Hour,
+	})
+
+	if probe.state == watch.StateRunning {
+		t.Fatalf("status.json said %q before the first watch was added", probe.state)
+	}
+
+	st, err := watch.ReadStatus(fx.stateDir)
+	if err != nil || st.State != watch.StateRunning {
+		t.Fatalf("status after ready = %+v, err %v; want state %q", st, err, watch.StateRunning)
+	}
+
+	if err := wait(); err != nil {
+		t.Fatalf("wait: %v", err)
+	}
+}
+
 // TestWatchNewDirWithPreexistingFilesUploadsAll verifies files already
 // present inside a newly created or moved-in directory are uploaded.
 func TestWatchNewDirWithPreexistingFilesUploadsAll(t *testing.T) {
