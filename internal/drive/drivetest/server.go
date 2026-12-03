@@ -259,6 +259,65 @@ func (s *Server) SetNodeNameHash(linkID, nameHash string) bool {
 	return true
 }
 
+// SetRevisionXAttr overwrites the armored XAttr on linkID's revision revID
+// (or its active revision when revID is empty). It reports whether the
+// revision existed on s.
+func (s *Server) SetRevisionXAttr(linkID, revID, xattr string) bool {
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	node, ok := s.nodes[linkID]
+	if !ok {
+		return false
+	}
+
+	if revID == "" {
+		revID = node.activeRevID
+	}
+
+	rev := node.revisions[revID]
+	if rev == nil {
+		return false
+	}
+
+	rev.xattr = xattr
+
+	return true
+}
+
+// CorruptBlock flips the first byte of blockIndex's stored ciphertext on
+// linkID's revision revID (or active revision when revID is empty). It
+// reports whether the block existed and was modified.
+func (s *Server) CorruptBlock(linkID, revID string, blockIndex int) bool {
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	node, ok := s.nodes[linkID]
+	if !ok {
+		return false
+	}
+
+	if revID == "" {
+		revID = node.activeRevID
+	}
+
+	rev := node.revisions[revID]
+	if rev == nil {
+		return false
+	}
+
+	blk := rev.blocks[blockIndex]
+	if blk == nil || !blk.uploaded || len(blk.ciphertext) == 0 {
+		return false
+	}
+
+	blk.ciphertext[0] ^= 0xff
+
+	return true
+}
+
 // ServeHTTP records the request, applies any matching [Fault], and routes
 // the request to the appropriate Proton Drive v2 or storage handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

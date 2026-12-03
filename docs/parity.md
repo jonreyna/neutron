@@ -15,8 +15,8 @@ formats, and event handling stay aligned with Proton's official clients.
 | `internal/drive/cryptomodel` | `client/js/src/crypto`, `client/js/src/internal/nodes/extendedAttributes.ts`, `client/js/src/internal/upload/cryptoService.ts` | Implemented (D3, model `openpgp-v1.5`, writer format 1) |
 | `internal/drive/nodes` | `client/js/src/internal/nodes` | Implemented (D4: volume/root, bounded LRU + SingleFlight, resolve, children, createFolder; D8 move planned) |
 | `internal/drive/upload` | `client/js/src/internal/upload` | Implemented (D5: prepare/send for files up to one block, streaming with batched storage URLs, revisions that keep the file's content format, leftover-draft cleanup, rollback) |
-| `internal/drive/download` | `client/js/src/internal/download` | Planned (D7) |
-| `internal/drive/events` | `client/js/src/internal/events` | Planned (D7) |
+| `internal/drive/download` | `client/js/src/internal/download` | Implemented (D7: Attributes with missing-ModificationTime fallback, Open with block-aligned range reads, per-block SHA-256 and SEIPD verification, manifest verification) |
+| `internal/drive/events` | `client/js/src/internal/events` | Implemented (D7: LatestCursor, paginated Poll, cache invalidation, Refresh -> ErrCursorExpired) |
 
 ## Upload behavior checked against the SDK
 
