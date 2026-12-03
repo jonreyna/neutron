@@ -99,7 +99,7 @@ func New(cfg *Config) (*Daemon, error) {
 		status: Status{
 			Profile:   norm.Profile,
 			PID:       os.Getpid(),
-			State:     StateRunning,
+			State:     StateStarting,
 			Source:    norm.Source,
 			Dest:      norm.Dest,
 			StartedAt: time.Now().UTC(),
