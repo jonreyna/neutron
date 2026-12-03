@@ -22,7 +22,7 @@ Commands:
   manifest   inspect the local manifest store
   help       show this help
 
-login, probe, sync and manifest are implemented; the other commands aren't yet.
+login, probe, sync, restore and manifest are implemented; the other commands aren't yet.
 Run neutron <command> -h for a command's flags.
 `
 

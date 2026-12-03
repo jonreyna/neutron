@@ -49,6 +49,10 @@ type Runner struct {
 	onChange ChangePolicy
 	// onConflict controls rules 3 and 4 (mismatched conflicts).
 	onConflict ConflictPolicy
+	// delete enables rule 5 trashing of locally deleted tracked items.
+	delete bool
+	// maxDelete caps items trashed in one run; 0 disables the cap.
+	maxDelete int
 	// dryRun disables remote writes and store mutations.
 	dryRun bool
 	// observer receives optional progress callbacks.
@@ -108,6 +112,7 @@ func New(cfg *Config) (*Runner, error) {
 	prepareWorkers := positiveIntOr(cfg.PrepareWorkers, fileWorkers)
 	maxBuffer := positiveInt64Or(cfg.MaxBufferBytes, DefaultMaxBufferBytes)
 	maxRetries := normalizeRetries(cfg.MaxRetries)
+	maxDelete := normalizeMaxDelete(cfg.MaxDelete)
 	retryBase := positiveDurationOr(cfg.RetryBaseDelay, defaultRetryBaseDelay)
 	retryMax := max(positiveDurationOr(cfg.RetryMaxDelay, defaultRetryMaxDelay), retryBase)
 
@@ -131,6 +136,8 @@ func New(cfg *Config) (*Runner, error) {
 		retryMaxDelay:  retryMax,
 		onChange:       cfg.OnChange,
 		onConflict:     cfg.OnConflict,
+		delete:         cfg.Delete,
+		maxDelete:      maxDelete,
 		dryRun:         cfg.DryRun,
 		observer:       cfg.Observer,
 		logger:         logger,
@@ -158,8 +165,15 @@ func (r *Runner) Run(ctx context.Context) (Summary, error) {
 	stopAfter := context.AfterFunc(runCtx, st.dirs.close)
 	defer stopAfter()
 
+	st.markOwnTouched(rootNode.ID)
+	if evErr := r.syncEventsBeforeWalk(runCtx, st, rootNode.ID); evErr != nil {
+		return st.snapshot(), evErr
+	}
+
 	r.runWorkerPools(runCtx, st)
 	r.retryChangedFiles(runCtx, st)
+	deleteErr := r.runDeletePass(runCtx, st)
+	cursorErr := r.advanceEventCursorAfterWalk(runCtx, st, rootNode.ID)
 
 	flushErr := r.flushStore()
 	summary := st.snapshot()
@@ -172,11 +186,26 @@ func (r *Runner) Run(ctx context.Context) (Summary, error) {
 		return summary, errors.Join(fmt.Errorf("sync canceled: %w", ctxErr), flushErr)
 	}
 
-	if flushErr != nil {
-		return summary, flushErr
+	if finalErr := errors.Join(deleteErr, cursorErr, flushErr); finalErr != nil {
+		return summary, finalErr
 	}
 
 	return summary, nil
+}
+
+// normalizeMaxDelete converts cfg.MaxDelete (0 -> DefaultMaxDelete, < 0 ->
+// unlimited 0, > 0 -> value).
+func normalizeMaxDelete(v int) int {
+
+	if v < 0 {
+		return 0
+	}
+
+	if v == 0 {
+		return DefaultMaxDelete
+	}
+
+	return v
 }
 
 // newRunState initializes the per-run queues, byte budget, and root task.
@@ -185,13 +214,19 @@ func (r *Runner) newRunState(rootNodeID string, cancel context.CancelFunc) *runS
 	prepCap := max(r.fileWorkers*prepQueueMultiplier, minPrepQueue)
 	sendCap := max(r.fileWorkers*sendQueueMultiplier, minSendQueue)
 
+	var ownTouched map[string]struct{}
+	if _, hasEvents := r.backend.(EventBackendInterface); hasEvents {
+		ownTouched = make(map[string]struct{})
+	}
+
 	return &runState{
-		dirs:      newDirQueue(&dirTask{relDir: "", knownNodeID: rootNodeID}),
-		prepCh:    make(chan fileTask, prepCap),
-		sendCh:    make(chan preparedJob, sendCap),
-		budget:    syncx.NewWeighted(r.maxBufferBytes),
-		cancel:    cancel,
-		writerIDs: make(map[cryptomodel.WriterIdentity]uint32),
+		dirs:       newDirQueue(&dirTask{relDir: "", knownNodeID: rootNodeID}),
+		prepCh:     make(chan fileTask, prepCap),
+		sendCh:     make(chan preparedJob, sendCap),
+		budget:     syncx.NewWeighted(r.maxBufferBytes),
+		cancel:     cancel,
+		writerIDs:  make(map[cryptomodel.WriterIdentity]uint32),
+		ownTouched: ownTouched,
 	}
 }
 

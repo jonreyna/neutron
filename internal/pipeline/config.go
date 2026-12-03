@@ -46,6 +46,13 @@ type Config struct {
 	// OnConflict selects how mismatched untracked or dirty collisions are
 	// handled.
 	OnConflict ConflictPolicy
+	// Delete moves locally deleted tracked items to Proton Drive trash at
+	// the end of the run (rule 5).
+	Delete bool
+	// MaxDelete aborts the deletion pass before trashing anything when more
+	// than MaxDelete items would be trashed. Zero defaults to
+	// [DefaultMaxDelete] (100); negative disables the cap.
+	MaxDelete int
 	// DryRun walks and compares without creating remote folders, uploading
 	// files, or mutating the manifest store.
 	DryRun bool

@@ -22,6 +22,10 @@ type syncOptions struct {
 	onChange pipeline.ChangePolicy
 	// onConflict is the parsed ConflictPolicy.
 	onConflict pipeline.ConflictPolicy
+	// deleteItems moves locally deleted tracked items to Proton Drive trash.
+	deleteItems bool
+	// maxDelete caps items trashed per run before aborting the delete pass.
+	maxDelete int
 	// concurrencyFolders caps concurrent folder workers.
 	concurrencyFolders int
 	// concurrencyFiles caps concurrent file upload workers.

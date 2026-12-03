@@ -239,6 +239,7 @@ func (r *Runner) createRemoteDir(ctx context.Context, st *runState, task *dirTas
 	}
 
 	if created {
+		st.markOwnTouched(nodeID)
 		st.dirsCreated.Add(1)
 		r.logger.DebugContext(
 			ctx,
@@ -311,7 +312,8 @@ func (r *Runner) emitSkippedEntries(st *runState, skipped []walk.SkippedEntry) {
 	}
 }
 
-// emitDeletedRecords reports tracked records absent locally and not excluded.
+// emitDeletedRecords reports tracked records absent locally and not excluded,
+// and records them as rule-5 delete candidates.
 func (r *Runner) emitDeletedRecords(st *runState, diff *dirDiff) {
 
 	if len(diff.deleted) == 0 {
@@ -319,6 +321,7 @@ func (r *Runner) emitDeletedRecords(st *runState, diff *dirDiff) {
 	}
 
 	st.locallyDeleted.Add(int64(len(diff.deleted)))
+	st.addDeleteCandidates(diff.deleted)
 	if r.observer == nil || r.observer.OnDeleted == nil {
 		return
 	}
@@ -339,7 +342,7 @@ func (r *Runner) enqueueChildDirs(st *runState, relDir, parentID string, dirs []
 		dirty := false
 		if md.hasRecord && md.record.Status == store.StatusSynced && md.record.NodeID != "" {
 			knownID = md.record.NodeID
-			dirty = r.store.IsDirty(knownID)
+			dirty = st.verifyAll || r.store.IsDirty(knownID)
 		}
 
 		st.dirs.push(&dirTask{
@@ -366,7 +369,7 @@ func (r *Runner) dispatchFiles(
 
 	for i := range files {
 		mf := &files[i]
-		dirty := mf.hasRecord && mf.record.NodeID != "" && r.store.IsDirty(mf.record.NodeID)
+		dirty := mf.hasRecord && mf.record.NodeID != "" && (st.verifyAll || r.store.IsDirty(mf.record.NodeID))
 		ft := fileTask{
 			relDir:    relDir,
 			name:      mf.entry.Name,

@@ -494,6 +494,7 @@ func (r *Runner) recordUploadedFile(
 		return
 	}
 
+	st.markOwnTouched(res.Node.ID)
 	st.bytesUploaded.Add(res.Size)
 	if kind == uploadRevised {
 		st.filesRevised.Add(1)

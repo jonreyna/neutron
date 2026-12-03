@@ -8,17 +8,21 @@ import (
 	"time"
 
 	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
+	"github.com/jonreyna/neutron/internal/drive/events"
 	"github.com/jonreyna/neutron/internal/drive/nodes"
 	"github.com/jonreyna/neutron/internal/drive/upload"
 )
 
-// DriveBackend adapts [*nodes.Store], [*upload.Client], and
-// [cryptomodel.Interface] to [BackendInterface].
+// DriveBackend adapts [*nodes.Store], [*upload.Client], [*events.Client],
+// and [cryptomodel.Interface] to [BackendInterface], [EventBackendInterface],
+// and [TrashBackendInterface].
 type DriveBackend struct {
-	// nodes resolves paths, creates folders, and caches decrypted links.
+	// nodes resolves paths, creates folders, trashes links, and caches nodes.
 	nodes *nodes.Store
 	// uploader prepares, streams, and revises Drive files.
 	uploader *upload.Client
+	// events polls Drive volume change events when configured.
+	events *events.Client
 	// crypto decrypts remote revision XAttr when checking remote SHA-1.
 	crypto cryptomodel.Interface
 }
@@ -203,6 +207,39 @@ func (b *DriveBackend) RemoteSHA1(ctx context.Context, nodeID string) ([20]byte,
 
 // InvalidateNode removes nodeID from the underlying node cache.
 func (b *DriveBackend) InvalidateNode(nodeID string) { b.nodes.Invalidate(nodeID) }
+
+// WithEvents attaches an [*events.Client] to b so rule 0 polls volume events.
+func (b *DriveBackend) WithEvents(ev *events.Client) *DriveBackend {
+
+	b.events = ev
+	return b
+}
+
+// PollEvents polls volume events starting after cursor when an
+// [*events.Client] is configured on b.
+func (b *DriveBackend) PollEvents(ctx context.Context, cursor events.Cursor) (events.PollResult, error) {
+
+	if b.events == nil {
+		return events.PollResult{}, nil
+	}
+
+	res, err := b.events.Poll(ctx, cursor)
+	if err != nil {
+		return res, fmt.Errorf("poll drive events: %w", err)
+	}
+
+	return res, nil
+}
+
+// TrashNodes moves ids to the Proton Drive volume trash.
+func (b *DriveBackend) TrashNodes(ctx context.Context, ids ...string) error {
+
+	if err := b.nodes.Trash(ctx, ids...); err != nil {
+		return fmt.Errorf("trash drive nodes: %w", err)
+	}
+
+	return nil
+}
 
 // parseHexSHA1 decodes a 40-char hex SHA-1 digest into a 20-byte array.
 func parseHexSHA1(s string) ([20]byte, bool) {

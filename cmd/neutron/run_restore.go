@@ -1,0 +1,197 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/jonreyna/neutron/internal/drive/account"
+	"github.com/jonreyna/neutron/internal/drive/download"
+	"github.com/jonreyna/neutron/internal/drive/nodes"
+	"github.com/jonreyna/neutron/internal/pace"
+	"github.com/jonreyna/neutron/internal/profile"
+)
+
+// errInvalidRestoreFlag reports a missing or invalid flag on "neutron restore".
+var errInvalidRestoreFlag = errors.New("invalid restore flag")
+
+// runRestore parses flags, unlocks the profile's Drive session, resolves
+// --from, and downloads the verified tree into --to.
+func runRestore(ctx context.Context, args []string, proc *process) error {
+
+	opts, err := parseRestoreFlags(args, proc.stderr)
+	if err != nil {
+		return err
+	}
+
+	prof, err := profile.New(opts.profile, proc.getenv)
+	if err != nil {
+		return errorUsage(err)
+	}
+
+	return executeRestore(ctx, prof, &opts, proc)
+}
+
+// parseRestoreFlags parses and validates flags for "neutron restore".
+func parseRestoreFlags(args []string, stderr io.Writer) (restoreOptions, error) {
+
+	opts := restoreOptions{profile: profile.DefaultName}
+
+	fs := flag.NewFlagSet("restore", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.StringVar(&opts.profile, "profile", opts.profile, "profile name")
+	fs.StringVar(&opts.from, "from", "", "remote Proton Drive path under /my-files")
+	fs.StringVar(&opts.to, "to", "", "local destination directory")
+	fs.BoolVar(&opts.overwrite, "overwrite", false, "overwrite existing local files whose content differs")
+	fs.StringVar(&opts.apiURL, "api-url", "", "Proton API base URL override for testing")
+
+	if err := fs.Parse(args); err != nil {
+		return restoreOptions{}, errorUsage(fmt.Errorf("parse restore flags: %w", err))
+	}
+
+	if fs.NArg() > 0 {
+		return restoreOptions{}, errorUsage(fmt.Errorf("restore: %w %q", errUnexpectedArgument, fs.Arg(0)))
+	}
+
+	if err := validateRestoreOptions(&opts); err != nil {
+		return restoreOptions{}, errorUsage(err)
+	}
+
+	return opts, nil
+}
+
+// validateRestoreOptions checks --from and --to paths.
+func validateRestoreOptions(opts *restoreOptions) error {
+
+	cleanedFrom := path.Clean(strings.TrimSpace(opts.from))
+	if cleanedFrom != "/my-files" && !strings.HasPrefix(cleanedFrom, "/my-files/") {
+		return fmt.Errorf("%w: --from must start with /my-files", errInvalidRestoreFlag)
+	}
+
+	opts.from = cleanedFrom
+
+	if strings.TrimSpace(opts.to) == "" {
+		return fmt.Errorf("%w: --to is required", errInvalidRestoreFlag)
+	}
+
+	absTo, err := filepath.Abs(opts.to)
+	if err != nil {
+		return fmt.Errorf("%w: resolve --to: %w", errInvalidRestoreFlag, err)
+	}
+
+	if info, statErr := os.Stat(absTo); statErr == nil && !info.IsDir() {
+		return fmt.Errorf("%w: --to %q exists and is not a directory", errInvalidRestoreFlag, opts.to)
+	}
+
+	opts.to = absTo
+
+	return nil
+}
+
+// executeRestore opens the Drive clients and runs the recursive restore.
+func executeRestore(ctx context.Context, prof profile.Profile, opts *restoreOptions, proc *process) error {
+
+	nodesStore, downloader, err := openRestoreClients(ctx, prof, opts.apiURL, proc.transport)
+	if err != nil {
+		return err
+	}
+
+	rootNode, err := nodesStore.Resolve(ctx, opts.from, nodes.ResolveExisting)
+	if err != nil {
+		return fmt.Errorf("resolve remote path %q: %w", opts.from, err)
+	}
+
+	r := &restorer{
+		nodes:      nodesStore,
+		downloader: downloader,
+		overwrite:  opts.overwrite,
+	}
+
+	if err := r.restoreNode(ctx, &rootNode, opts.to); err != nil {
+		return err
+	}
+
+	return writeRestoreSummary(proc.stdout, &r.summary)
+}
+
+// openRestoreClients unlocks the profile session and constructs nodes.Store
+// and download.Client.
+func openRestoreClients(
+	ctx context.Context,
+	prof profile.Profile,
+	apiURL string,
+	transport http.RoundTripper,
+) (*nodes.Store, *download.Client, error) {
+
+	sess, err := prof.ReadSession()
+	if err != nil {
+		return nil, nil, fmt.Errorf("read profile session: %w", err)
+	}
+
+	defer account.ClearSession(&sess)
+
+	gate := pace.NewGate(nil)
+	httpClient := &http.Client{
+		Transport: transport,
+		Timeout:   syncHTTPTimeout,
+	}
+
+	apiCfg := newAPIConfig(apiURL, httpClient)
+	apiCfg.Gate = gate
+
+	acct, err := account.NewClient(sess, &account.ClientConfig{
+		API: apiCfg,
+		RefreshHook: func(_ context.Context, rotated account.Session) error {
+			defer account.ClearSession(&rotated)
+			return prof.WriteSession(rotated)
+		},
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("create account client: %w", err)
+	}
+
+	keyrings, err := acct.Unlock(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("unlock account keys: %w", err)
+	}
+
+	nodesStore, err := nodes.New(&nodes.Config{API: acct.APIClient(), Keyrings: keyrings})
+	if err != nil {
+		return nil, nil, fmt.Errorf("create node store: %w", err)
+	}
+
+	downloader, err := download.New(&download.Config{
+		API:   acct.APIClient(),
+		Nodes: nodesStore,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("create download client: %w", err)
+	}
+
+	return nodesStore, downloader, nil
+}
+
+// writeRestoreSummary prints the past-tense restore summary to w.
+func writeRestoreSummary(w io.Writer, sum *restoreSummary) error {
+
+	_, err := fmt.Fprintf(
+		w,
+		"completed restore: created %d folders, restored %d files, skipped %d complete, %d bytes\n",
+		sum.dirsCreated,
+		sum.filesRestored,
+		sum.filesSkipped,
+		sum.bytesRestored,
+	)
+	if err != nil {
+		return fmt.Errorf("write restore summary: %w", err)
+	}
+
+	return nil
+}
