@@ -2,12 +2,15 @@ package watch
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/jonreyna/neutron/internal/filter"
 	"github.com/jonreyna/neutron/internal/walk"
@@ -30,9 +33,15 @@ type watchTree struct {
 	wdToRel map[int32]string
 	// relToWD maps slash-separated relative dir path to watch descriptor.
 	relToWD map[string]int32
-	// unwatched lists subtrees skipped due to reaching maxWatches.
+	// unwatched lists subtrees left to the periodic reconcile because the
+	// watch limit was reached or the watch couldn't be added.
 	unwatched []string
 }
+
+// msgWatchLimit is the warning logged when a subtree is left unwatched
+// because the inotify watch limit was reached.
+const msgWatchLimit = "reached inotify watch limit; left subtree to periodic reconcile " +
+	"(raise /proc/sys/fs/inotify/max_user_watches)"
 
 // newWatchTree constructs an empty watchTree bounded by maxWatches.
 func newWatchTree(
@@ -89,7 +98,9 @@ func (wt *watchTree) watchAll(ctx context.Context) error {
 
 // addOne adds an inotify watch for relDir if not already watched and within
 // maxWatches. It returns false if the watch limit was reached or adding
-// failed.
+// failed. A directory that was removed or renamed before its watch was added
+// isn't recorded as unwatched: the delete or move event that follows covers
+// it.
 func (wt *watchTree) addOne(ctx context.Context, relDir string) bool {
 
 	if _, exists := wt.relToWD[relDir]; exists {
@@ -97,7 +108,7 @@ func (wt *watchTree) addOne(ctx context.Context, relDir string) bool {
 	}
 
 	if wt.maxWatches > 0 && len(wt.relToWD) >= wt.maxWatches {
-		wt.recordUnwatched(ctx, relDir)
+		wt.recordUnwatched(ctx, relDir, nil)
 		return false
 	}
 
@@ -107,8 +118,12 @@ func (wt *watchTree) addOne(ctx context.Context, relDir string) bool {
 	}
 
 	wd, err := wt.watcher.AddWatch(absDir)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+		return false
+	}
+
 	if err != nil {
-		wt.recordUnwatched(ctx, relDir)
+		wt.recordUnwatched(ctx, relDir, err)
 		return false
 	}
 
@@ -119,7 +134,9 @@ func (wt *watchTree) addOne(ctx context.Context, relDir string) bool {
 }
 
 // recordUnwatched logs and remembers a subtree left to periodic reconcile.
-func (wt *watchTree) recordUnwatched(ctx context.Context, relDir string) {
+// A nil addErr, or ENOSPC from inotify_add_watch, means the watch limit was
+// reached; any other addErr is logged as the reason.
+func (wt *watchTree) recordUnwatched(ctx context.Context, relDir string, addErr error) {
 
 	label := relDir
 	if label == "" {
@@ -131,11 +148,23 @@ func (wt *watchTree) recordUnwatched(ctx context.Context, relDir string) {
 	}
 
 	wt.unwatched = append(wt.unwatched, label)
+
+	if addErr == nil || errors.Is(addErr, syscall.ENOSPC) {
+		wt.logger.WarnContext(
+			ctx,
+			msgWatchLimit,
+			slog.String(logKeyPath, label),
+			slog.Int(logKeyWatchedDirs, len(wt.relToWD)),
+		)
+
+		return
+	}
+
 	wt.logger.WarnContext(
 		ctx,
-		"reached inotify watch limit; left subtree to periodic reconcile (raise /proc/sys/fs/inotify/max_user_watches)",
+		"failed to watch directory; left subtree to periodic reconcile",
 		slog.String(logKeyPath, label),
-		slog.Int(logKeyWatchedDirs, len(wt.relToWD)),
+		slog.String(logKeyError, addErr.Error()),
 	)
 }
 

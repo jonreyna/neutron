@@ -99,6 +99,9 @@ const (
 	routePartsSix = 6
 	// errMsgLinkNotFound is returned on missing link lookups.
 	errMsgLinkNotFound = "link does not exist"
+	// errMsgOutdatedApp is Proton's message for Code 2000 on a request
+	// shape the API no longer accepts.
+	errMsgOutdatedApp = "You might be using an outdated app, please update and try again"
 	// initialEventCursor is the cursor before any volume events occur.
 	initialEventCursor = "ev-0"
 )
