@@ -62,6 +62,10 @@ func (*Model) DecryptXAttr(in *DecryptXAttrInput) (*DecryptedXAttr, error) {
 		return nil, fmt.Errorf("decrypt xattr: %w", err)
 	}
 
+	if in.RequireCompressed && msg.Compression == packet.CompressionUncompressed {
+		return nil, ErrUncompressedXAttr
+	}
+
 	parsed, err := DecodeXAttr(msg.Literal.Data)
 	if err != nil {
 		return nil, err

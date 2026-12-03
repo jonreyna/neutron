@@ -496,6 +496,9 @@ func (r *Runner) recordUploadedFile(
 
 	st.markOwnTouched(res.Node.ID)
 	st.bytesUploaded.Add(res.Size)
+	if r.observer != nil && r.observer.OnUploaded != nil {
+		r.observer.OnUploaded(task.relPath, res.Node.ID, res.SHA1)
+	}
 	if kind == uploadRevised {
 		st.filesRevised.Add(1)
 		if r.logger.Enabled(ctx, slog.LevelDebug) {

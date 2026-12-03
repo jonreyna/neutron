@@ -241,6 +241,17 @@ func (b *DriveBackend) TrashNodes(ctx context.Context, ids ...string) error {
 	return nil
 }
 
+// MoveNode moves and/or renames nodeID to newName under newParentID.
+func (b *DriveBackend) MoveNode(ctx context.Context, nodeID, newParentID, newName string) (nodes.Node, error) {
+
+	node, err := b.nodes.Move(ctx, nodeID, newParentID, newName)
+	if err != nil {
+		return nodes.Node{}, fmt.Errorf("move drive node %s: %w", nodeID, err)
+	}
+
+	return node, nil
+}
+
 // parseHexSHA1 decodes a 40-char hex SHA-1 digest into a 20-byte array.
 func parseHexSHA1(s string) ([20]byte, bool) {
 

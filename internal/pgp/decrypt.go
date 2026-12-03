@@ -172,15 +172,24 @@ func readContents(plain []byte) (*Message, error) {
 		return nil, fmt.Errorf("read decrypted packets: %w", err)
 	}
 
+	comp := packet.CompressionUncompressed
 	if len(packets) == 1 {
 		if c, ok := packets[0].(*packet.Compressed); ok {
+			comp = c.Algorithm
 			if packets, err = decompress(c); err != nil {
 				return nil, err
 			}
 		}
 	}
 
-	return splitSigned(packets)
+	msg, err := splitSigned(packets)
+	if err != nil {
+		return nil, err
+	}
+
+	msg.Compression = comp
+
+	return msg, nil
 }
 
 // decompress returns the packets inside c.

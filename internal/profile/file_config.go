@@ -37,6 +37,17 @@ type FileConfig struct {
 	ConcurrencyBlocks int `json:"concurrency_blocks,omitempty"`
 	// MaxBufferBytes overrides the default in-flight byte budget.
 	MaxBufferBytes int64 `json:"max_buffer_bytes,omitempty"`
+	// VerifySample sets the default percentage of uploaded files verified
+	// after each sync run.
+	VerifySample float64 `json:"verify_sample,omitempty"`
+	// QuietPeriod sets the default watch coalescing quiet period (e.g. "2s").
+	QuietPeriod string `json:"quiet_period,omitempty"`
+	// MaxDelay sets the default watch maximum delay (e.g. "30s").
+	MaxDelay string `json:"max_delay,omitempty"`
+	// RemotePoll sets the default watch remote event poll interval (e.g. "60s").
+	RemotePoll string `json:"remote_poll,omitempty"`
+	// ReconcileEvery sets the default watch periodic reconcile interval (e.g. "6h").
+	ReconcileEvery string `json:"reconcile_every,omitempty"`
 }
 
 // ConfigPath returns the JSON config file path for p under XDG_CONFIG_HOME

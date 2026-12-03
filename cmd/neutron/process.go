@@ -4,6 +4,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+
+	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
 )
 
 // process is what run takes from the operating system: the standard
@@ -22,4 +24,16 @@ type process struct {
 	getenv func(key string) string
 	// transport optionally overrides the HTTP RoundTripper for offline tests.
 	transport http.RoundTripper
+	// quirks optionally overrides [cryptomodel.KnownQuirks] for tests.
+	quirks []cryptomodel.Quirk
+}
+
+// activeQuirks returns proc.quirks when set, or [cryptomodel.KnownQuirks].
+func (p *process) activeQuirks() []cryptomodel.Quirk {
+
+	if p != nil && len(p.quirks) > 0 {
+		return p.quirks
+	}
+
+	return cryptomodel.KnownQuirks()
 }

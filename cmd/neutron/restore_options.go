@@ -10,6 +10,9 @@ type restoreOptions struct {
 	to string
 	// overwrite allows replacing existing local files whose content differs.
 	overwrite bool
+	// state downloads the remote manifest state snapshot into the profile's
+	// state directory instead of restoring user files.
+	state bool
 	// apiURL overrides Proton's API base URL for offline tests.
 	apiURL string
 }

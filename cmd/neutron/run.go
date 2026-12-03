@@ -16,9 +16,6 @@ var errNoCommand = errors.New("no command")
 // errUnknownCommand reports a command neutron doesn't have.
 var errUnknownCommand = errors.New("unknown command")
 
-// errNotImplemented reports a planned command that isn't built yet.
-var errNotImplemented = errors.New("not implemented")
-
 // errUnexpectedArgument reports an argument left over after a command's
 // flags.
 var errUnexpectedArgument = errors.New("unexpected argument")
@@ -53,10 +50,10 @@ func dispatchCommand(ctx context.Context, name string, args []string, proc *proc
 	switch name {
 	case "manifest":
 		return runManifest(args, proc)
+	case "status":
+		return runStatus(args, proc)
 	case "debug":
 		return runDebug(ctx, args, proc.stdout, proc.stderr)
-	case "watch", "status", "verify", "repair":
-		return fmt.Errorf("%s: %w", name, errNotImplemented)
 	default:
 		return usageFailure(proc.stderr, fmt.Errorf("%w %q", errUnknownCommand, name))
 	}
@@ -72,8 +69,14 @@ func dispatchDriveCommand(ctx context.Context, name string, args []string, proc 
 		return true, runProbe(ctx, args, proc)
 	case "sync":
 		return true, runSync(ctx, args, proc)
+	case "watch":
+		return true, runWatch(ctx, args, proc)
 	case "restore":
 		return true, runRestore(ctx, args, proc)
+	case "verify":
+		return true, runVerify(ctx, args, proc)
+	case "repair":
+		return true, runRepair(ctx, args, proc)
 	default:
 		return false, nil
 	}

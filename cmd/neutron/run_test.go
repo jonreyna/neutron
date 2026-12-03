@@ -37,12 +37,6 @@ func TestRun(t *testing.T) {
 			wantCode:   exitUsage,
 			wantStderr: usageText,
 		},
-		{
-			name:     "a planned command is not implemented",
-			args:     []string{"watch", "--profile", "work"},
-			wantErr:  errNotImplemented,
-			wantCode: exitFailed,
-		},
 	}
 
 	for _, tc := range tests {

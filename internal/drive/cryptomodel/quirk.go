@@ -21,6 +21,18 @@ type Quirk struct {
 	RepairMode string `json:"repair_mode"`
 }
 
+const (
+	// RepairModeRevision rewrites affected files by uploading a new revision
+	// when node and content keys remain sound.
+	RepairModeRevision = "revision"
+	// RepairModeReplace trashes the old node (preserving it in Proton trash)
+	// and uploads a fresh node under the same name.
+	RepairModeReplace = "replace"
+	// QuirkUncompressedXAttr enables reading XAttr payloads written without
+	// OpenPGP compression by a known-bad writer.
+	QuirkUncompressedXAttr = "uncompressed-xattr"
+)
+
 // Matches reports whether q applies to writer w.
 func (q *Quirk) Matches(w WriterIdentity) bool {
 

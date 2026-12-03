@@ -25,6 +25,9 @@ type Client struct {
 	crypto cryptomodel.Interface
 	// pageSize is the number of blocks requested per GetRevision page.
 	pageSize int
+	// requireCompressedXAttr rejects uncompressed XAttr unless a reader
+	// quirk overrides it.
+	requireCompressedXAttr bool
 	// logger records past-tense diagnostic events.
 	logger *slog.Logger
 }
@@ -75,11 +78,12 @@ func New(cfg *Config) (*Client, error) {
 	}
 
 	return &Client{
-		api:      cfg.API,
-		nodes:    cfg.Nodes,
-		crypto:   crypto,
-		pageSize: pageSize,
-		logger:   logger,
+		api:                    cfg.API,
+		nodes:                  cfg.Nodes,
+		crypto:                 crypto,
+		pageSize:               pageSize,
+		requireCompressedXAttr: cfg.RequireCompressedXAttr,
+		logger:                 logger,
 	}, nil
 }
 
@@ -87,6 +91,12 @@ func New(cfg *Config) (*Client, error) {
 // omits ModificationTime (such as rclone#10467-style uploads), ModTime falls
 // back to the node's server ModifyTime (or CreateTime).
 func (c *Client) Attributes(ctx context.Context, nodeID string) (Attributes, error) {
+	return c.AttributesWithQuirk(ctx, nodeID, "")
+}
+
+// AttributesWithQuirk reads decrypted attributes for nodeID using an optional
+// backwards-compatibility reader quirk from [cryptomodel].
+func (c *Client) AttributesWithQuirk(ctx context.Context, nodeID, quirk string) (Attributes, error) {
 
 	entry, err := c.nodes.GetEntry(ctx, nodeID)
 	if err != nil {
@@ -103,13 +113,25 @@ func (c *Client) Attributes(ctx context.Context, nodeID string) (Attributes, err
 		xattrRaw = rev.XAttr
 	}
 
-	return c.decodeAttributes(entry, xattrRaw)
+	return c.decodeAttributes(entry, xattrRaw, quirk)
 }
 
 // Open opens fileID for verified plaintext reading starting at offset for at
 // most length bytes. Pass length < 0 to read through EOF. When XAttr carries
 // BlockSizes, Open downloads only blocks overlapping [offset, offset+length).
 func (c *Client) Open(ctx context.Context, fileID string, offset, length int64) (*Reader, error) {
+	return c.OpenWithQuirk(ctx, fileID, offset, length, "")
+}
+
+// OpenWithQuirk opens fileID like [Client.Open] while enabling an optional
+// backwards-compatibility reader quirk from [cryptomodel].
+func (c *Client) OpenWithQuirk(
+	ctx context.Context,
+	fileID string,
+	offset int64,
+	length int64,
+	quirk string,
+) (*Reader, error) {
 
 	entry, err := c.loadFileEntry(ctx, fileID, offset)
 	if err != nil {
@@ -121,7 +143,7 @@ func (c *Client) Open(ctx context.Context, fileID string, offset, length int64) 
 		return nil, err
 	}
 
-	attrs, err := c.decodeAttributes(entry, preferNonEmpty(rev.XAttr, entry.Node.XAttr))
+	attrs, err := c.decodeAttributes(entry, preferNonEmpty(rev.XAttr, entry.Node.XAttr), quirk)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +285,7 @@ func (c *Client) fetchAllRevisionBlocks(
 
 // decodeAttributes decrypts xattrRaw (when non-empty) and applies the
 // server-timestamp fallback when XAttr omits ModificationTime.
-func (c *Client) decodeAttributes(entry *nodes.Entry, xattrRaw string) (Attributes, error) {
+func (c *Client) decodeAttributes(entry *nodes.Entry, xattrRaw, quirk string) (Attributes, error) {
 
 	attrs := Attributes{
 		NodeID:        entry.Node.ID,
@@ -276,10 +298,12 @@ func (c *Client) decodeAttributes(entry *nodes.Entry, xattrRaw string) (Attribut
 		return attrs, nil
 	}
 
+	requireComp := c.requireCompressedXAttr && quirk != cryptomodel.QuirkUncompressedXAttr
 	dec, err := c.crypto.DecryptXAttr(&cryptomodel.DecryptXAttrInput{
-		ArmoredXAttr: xattrRaw,
-		NodeKey:      entry.Keys.Key,
-		VerifyKeys:   c.nodes.VerifyKeys(entry.Node.SignatureEmail),
+		ArmoredXAttr:      xattrRaw,
+		NodeKey:           entry.Keys.Key,
+		VerifyKeys:        c.nodes.VerifyKeys(entry.Node.SignatureEmail),
+		RequireCompressed: requireComp,
 	})
 	if err != nil {
 		return Attributes{}, fmt.Errorf("decrypt xattr for %s: %w", entry.Node.ID, err)

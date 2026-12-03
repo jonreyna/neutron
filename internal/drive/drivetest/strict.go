@@ -17,6 +17,8 @@ const (
 	maxXAttrLength = 65535
 	// verifierTokenLen is the byte length of Proton's block verifier token.
 	verifierTokenLen = 32
+	// nameHashHexLen is the hex-encoded SHA-256 HMAC name hash length.
+	nameHashHexLen = 64
 )
 
 // errStrictValidation reports a strict-mode protocol validation failure.
@@ -163,14 +165,21 @@ func validateManifestSignature(kr *pgp.Keyring, digests [][sha256.Size]byte, arm
 		return nil
 	}
 
+	return validateArmoredSignature(armoredSig)
+}
+
+// validateArmoredSignature verifies armoredSig parses as an armored OpenPGP
+// detached signature containing at least one Signature packet.
+func validateArmoredSignature(armoredSig string) error {
+
 	block, err := armor.Decode([]byte(armoredSig))
 	if err != nil {
-		return fmt.Errorf("%w: decode manifest signature armor: %w", errStrictValidation, err)
+		return fmt.Errorf("%w: decode signature armor: %w", errStrictValidation, err)
 	}
 
 	packets, err := packet.Parse(block.Data)
 	if err != nil {
-		return fmt.Errorf("%w: parse manifest signature packets: %w", errStrictValidation, err)
+		return fmt.Errorf("%w: parse signature packets: %w", errStrictValidation, err)
 	}
 
 	for _, pkt := range packets {
@@ -179,5 +188,59 @@ func validateManifestSignature(kr *pgp.Keyring, digests [][sha256.Size]byte, arm
 		}
 	}
 
-	return fmt.Errorf("%w: manifest signature contains no signature packet", errStrictValidation)
+	return fmt.Errorf("%w: signature contains no signature packet", errStrictValidation)
+}
+
+// validateArmoredPGPMessage verifies armored parses as an OpenPGP encrypted
+// message containing PKESK and SEIPD packets.
+func validateArmoredPGPMessage(field, armored string) error {
+
+	if armored == "" {
+		return fmt.Errorf("%w: missing %s", errStrictValidation, field)
+	}
+
+	blk, err := armor.Decode([]byte(armored))
+	if err != nil {
+		return fmt.Errorf("%w: decode %s armor: %w", errStrictValidation, field, err)
+	}
+
+	packets, err := packet.Parse(blk.Data)
+	if err != nil {
+		return fmt.Errorf("%w: parse %s packets: %w", errStrictValidation, field, err)
+	}
+
+	var hasPKESK, hasSEIPD bool
+	for _, p := range packets {
+		if _, ok := p.(*packet.PKESK); ok {
+			hasPKESK = true
+		}
+
+		if _, ok := p.(*packet.SEIPD); ok {
+			hasSEIPD = true
+		}
+	}
+
+	if !hasPKESK || !hasSEIPD {
+		return fmt.Errorf("%w: %s must contain PKESK and SEIPD packets", errStrictValidation, field)
+	}
+
+	return nil
+}
+
+// validateNameHash verifies hash is a 64-character lowercase hex HMAC-SHA256.
+func validateNameHash(hash string) error {
+
+	if len(hash) != nameHashHexLen {
+		return fmt.Errorf("%w: name hash length %d, want %d", errStrictValidation, len(hash), nameHashHexLen)
+	}
+
+	for i := range len(hash) {
+		c := hash[i]
+		isHex := (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+		if !isHex {
+			return fmt.Errorf("%w: invalid hex character in name hash", errStrictValidation)
+		}
+	}
+
+	return nil
 }
