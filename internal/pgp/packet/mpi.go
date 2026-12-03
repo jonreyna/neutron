@@ -41,3 +41,18 @@ func NewMPI(b []byte) (MPI, error) {
 func (m *MPI) Append(b []byte) []byte {
 	return append(binary.BigEndian.AppendUint16(b, m.Bits), m.Bytes...)
 }
+
+// ParseMPIs reads one MPI per name from data, which must hold exactly
+// those MPIs, as RSA secret key fields and RSA PKESK fields do. It returns
+// [ErrMalformed] if data is short, or has octets left over.
+func ParseMPIs(data []byte, names ...string) ([]MPI, error) {
+
+	c := newCursor(data)
+	mpis := readMPIs(c, names...)
+
+	if err := c.done("MPIs"); err != nil {
+		return nil, err
+	}
+
+	return mpis, nil
+}

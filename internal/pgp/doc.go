@@ -33,8 +33,12 @@
 // # Scope and errors
 //
 // Only v4 EdDSALegacy and Curve25519Legacy ECDH keys are used for
-// encryption and signing. Other keys parse, and decryption tries any
-// matching component, but every operation that needs an unsupported
+// encryption and signing. v4 RSA keys (2,048 to 8,192 bits) are read
+// only: they decrypt session keys and verify signatures, with package
+// pkcs1, because older Proton accounts have an RSA account key that
+// encrypts and signs their address key tokens; nothing here encrypts to
+// or signs with one. Other keys parse, and decryption tries any matching
+// component, but every operation that needs an unsupported
 // algorithm, cipher, mode or S2K returns [ErrUnsupported]. Malformed
 // input returns [ErrMalformed], a failed integrity check [ErrIntegrity],
 // a signature that doesn't verify [ErrBadSignature], and a wrong

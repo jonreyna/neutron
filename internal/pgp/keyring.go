@@ -80,7 +80,7 @@ func (kr *Keyring) verificationKeys(sig *packet.Signature) []*KeyComponent {
 
 	for _, k := range kr.Keys {
 		for _, c := range k.components() {
-			if c.Valid && !c.Revoked && c.Flags&KeyFlagsSign != 0 && c.canSign() && issuedBy(sig, c) {
+			if c.Valid && !c.Revoked && c.Flags&KeyFlagsSign != 0 && c.canVerify() && issuedBy(sig, c) {
 				out = append(out, c)
 			}
 		}

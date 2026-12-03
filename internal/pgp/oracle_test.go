@@ -276,6 +276,74 @@ func TestSessionKeysWithSq(t *testing.T) {
 	})
 }
 
+// TestWeReadSqRSA reads what sq does with RSA keys it generates, the
+// algorithm of older Proton account keys: the session key of a v6 PKESK
+// sq encrypts to one (sq writes v2 SEIPD with OCB to its own keys, which
+// this scope leaves out, so only the key exchange is compared), its
+// detached, cleartext and inline signatures, and a key sq locks with a
+// password.
+func TestWeReadSqRSA(t *testing.T) {
+
+	t.Parallel()
+
+	for _, suite := range []string{"rsa2k", "rsa3k", "rsa4k"} {
+		t.Run(suite, func(t *testing.T) {
+
+			t.Parallel()
+
+			key := sqtest.GenerateKeySuite(t, "rfc4880", suite, "")
+			kr := readKeyring(t, key)
+			data := []byte("signed by sq with RSA\n")
+
+			message := sqtest.Encrypt(t, key, nil, []byte("message"))
+
+			sk, err := pgp.DecryptSessionKey(kr, pkesks(t, message))
+			if err != nil {
+				t.Fatalf("DecryptSessionKey() error = %v", err)
+			}
+
+			if got, want := fmt.Sprintf("%X", sk.Key), sqtest.SessionKey(t, key, message); got != want {
+				t.Errorf("session key = %s, sq found %s", got, want)
+			}
+
+			if err = pgp.VerifyDetached(kr, data, sqtest.Sign(t, key, data)); err != nil {
+				t.Errorf("VerifyDetached() error = %v", err)
+			}
+
+			text, err := pgp.VerifyCleartext(kr, sqtest.SignCleartext(t, key, data))
+			if err != nil || !bytes.Equal(text, data) {
+				t.Errorf("VerifyCleartext() = %q, %v, want %q", text, err, data)
+			}
+
+			nk := newOracleNodeKey(t, false)
+			inline := sqtest.Encrypt(t, nk.cert, key, data)
+
+			msg, err := pgp.Decrypt(inline, &pgp.Decryption{Keys: &pgp.Keyring{Keys: []*pgp.Key{nk.key}}, Verifiers: kr})
+			if err != nil || !bytes.Equal(msg.Literal.Data, data) || msg.Verification != nil {
+				t.Fatalf("Decrypt() = %v, error %v, want the data with its RSA signature verified", msg, err)
+			}
+		})
+	}
+
+	t.Run("locked rsa2k", func(t *testing.T) {
+
+		t.Parallel()
+
+		k, err := pgp.ReadKey(sqtest.GenerateKeySuite(t, "rfc4880", "rsa2k", oraclePassphrase))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := k.Unlock([]byte("wrong passphrase")); !errors.Is(err, pgp.ErrBadPassphrase) {
+			t.Errorf("Unlock(wrong) error = %v, want ErrBadPassphrase", err)
+		}
+
+		if _, err := k.Unlock([]byte(oraclePassphrase)); err != nil {
+			t.Errorf("Unlock() error = %v", err)
+		}
+	})
+}
+
 // TestSqInspectsOurNodeKey has sq describe node keys we generate: their
 // algorithms, flags and protection (row 7).
 func TestSqInspectsOurNodeKey(t *testing.T) {

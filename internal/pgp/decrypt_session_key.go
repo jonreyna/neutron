@@ -6,6 +6,7 @@ import (
 
 	"github.com/jonreyna/neutron/internal/pgp/aeskw"
 	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/pkcs1"
 	"github.com/jonreyna/neutron/internal/pgp/x25519"
 )
 
@@ -80,6 +81,10 @@ func decryptPKESKs(kr *Keyring, pkesks []*packet.PKESK, version uint8) (*Session
 // key.
 func decryptPKESK(c *KeyComponent, p *packet.PKESK) (*SessionKey, error) {
 
+	if c.isRSA() {
+		return decryptRSAPKESK(c, p)
+	}
+
 	params, _, err := ecdhParams(c)
 	if err != nil {
 		return nil, err
@@ -98,6 +103,30 @@ func decryptPKESK(c *KeyComponent, p *packet.PKESK) (*SessionKey, error) {
 	m, err := x25519.Decrypt(scalar, ct, params)
 	if errors.Is(err, aeskw.ErrIntegrity) {
 		return nil, fmt.Errorf("%w: decrypt session key with %X: %w", ErrIntegrity, c.fingerprint, err)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("decrypt session key with %X: %w", c.fingerprint, err)
+	}
+
+	defer clear(m)
+
+	return parseSessionKey(p.Version, m)
+}
+
+// decryptRSAPKESK decrypts the session key in an RSA PKESK with c's
+// unlocked RSA secret key. Every decryption failure is [ErrIntegrity],
+// with no detail, so the result says nothing about the padding.
+func decryptRSAPKESK(c *KeyComponent, p *packet.PKESK) (*SessionKey, error) {
+
+	priv, err := c.rsaPrivate()
+	if err != nil {
+		return nil, err
+	}
+
+	m, err := pkcs1.Decrypt(priv, p.Fields)
+	if errors.Is(err, pkcs1.ErrDecrypt) {
+		return nil, fmt.Errorf("%w: decrypt session key with %X", ErrIntegrity, c.fingerprint)
 	}
 
 	if err != nil {

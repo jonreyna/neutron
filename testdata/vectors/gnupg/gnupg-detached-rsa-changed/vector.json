@@ -1,0 +1,15 @@
+{
+  "id": "gnupg-detached-rsa-changed",
+  "source": "gpg (GnuPG) 2.4.9: the signature of gnupg-detached-rsa-sha256 over data with one word changed",
+  "description": "RSA signature checked against changed data, which must fail",
+  "kind": "detached",
+  "inputs": {
+    "key": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQENBGsR8M8BCACzxi0HXLp2l6MvICWWkIq726UDwRGotQb32gLOCHA58kyiYKYV\nb3MIcC7HoD5yzH02el3mYhweL5Jd3YbAwacdh5Rw+ked+xLp2PjVNltpSp92N66+\n8pofpCyJeTZ8D7VZiB3S7eBidv3G4G/Rba5sL7wN24lgWcUJbv0s7hK1Jj0qdbfd\nNYEJ/ErBERPthiaBE3bjrPaID4+DMTWZ0uCsUzdriUaxMBXTQ0eoL2KNxa5OknrT\nkFWKhE6s24QBdFItYoLxvf1r+7GGyezOwELWtXy+ksVyDlMa17DqhhRPc00do1z6\nM910SLMFknp3yA+KDK2PmTC/s9qdIdTxRxWlABEBAAG0IlJTQSAyMDQ4IDxyc2Ey\nMDQ4QGV4YW1wbGUuaW52YWxpZD6JAU4EEwEIADgWIQSVyOCKCsFONDkF1w0yuZzc\npFxYXwUCaxHwzwIbAwULCQgHAgYVCgkICwIEFgIDAQIeAQIXgAAKCRAyuZzcpFxY\nX5fOB/9bb/eftyn46B3tcFMnvj2h3V9zDJ6aSWIlyGIG93i1N2M/o6iW7MVcFdqZ\nT/qogCIKgrygJsKJclNZ7ZMGT+dKLD9RsOjXzMdPglsRo741p9ZgyYGAcNHIE9kd\nqyxMFPuIa9FjEWQW/6QhVZux+QTtJR9y/3E8uMOadZDU1XrBqMZJgeQ1c/PywiGx\nPCRq8a5xuuyfC1OaZ1Bk6C424KATxwT42+w1GXu1vJYDW9T6I3JE+U5YqoBrvkCF\nntk7LuI1hexxWx7mRSztcYhaddy+aGCyO6viJpRCV1I4O3fUzlfrMzBY+25m/PgU\n84At1fGGw4IFcgVV79p1o9oIzoxYuQENBGsR8NYBCADcMtZXXPOQeOceWGIJ/GBO\nInScbEX3bh5qRq7Ga+upbPj9/9j9V3qmP4xGJ+4Vhvk/2kuHX+l+82fr8QJHnBdo\n/yw8zL/fcTH7Vba6QIG49irQKL3D+CIs9j8mdc8jyBv1MtrQtFE6JwZoSvW9ghA0\n+o7AMUCcGS6Ny4BPyx2PWPjVI6mBo6CrcrpoFthhzNc1lQoQFLL/ZiS1cGvbUQYH\nMleQr3D4U3JCMLYYCpPDkTGAXPA+HIviT1fPyWp6JjlDgN/cv2oJmfwbm2jZNfZx\nMVzBNB4onPl4+vJ5+Yw/Uehd+en6GIEvl/kC1AJg47cTYQ7Lwehrsczg3QtVCHir\nABEBAAGJATYEGAEIACAWIQSVyOCKCsFONDkF1w0yuZzcpFxYXwUCaxHw1gIbDAAK\nCRAyuZzcpFxYX4cOB/0VWZIV3mVuK/iQGujEtdX2YNB15R0KnbO80W/q/YC9kQlV\nu1rDXg6dNB0ge1cPAzTLM9WzB+BCAT9SHf3Ov1LsRLRA5JljY9OOqJi4g8gD4HDX\nkjyOta+HlchftvrUkemebAUXPLwxy7yOABlkWwQLWvGtiBMZYKi89jbS9UmXik6W\n7n18jA+g6aJpurnb3n9J9sLthFAaIW3vZL+lhJvcjOnPB2McC7+07sy0C5+mr9Rq\naVk0HauYLzUfKsy++KeVffCtSCj5GeZyiUSPjSiEbCgarkPIdCANsy+rGI1RNarY\nTLQNBmQE34oinV2nvTiVK+YzoGotVsAZR4vy7os5\n=QJd1\n-----END PGP PUBLIC KEY BLOCK-----\n",
+    "data": "line one\nline 2\n",
+    "signature": "-----BEGIN PGP SIGNATURE-----\n\niQEzBAABCAAdFiEElcjgigrBTjQ5BdcNMrmc3KRcWF8FAmsR8PoACgkQMrmc3KRc\nWF8IFAf/fMFL5IG/WwRB7f/SaaoiURBNqSeVxE2FO20yplvoLELf+b4HQQvkwcRh\nXEqvL1BdEGpoLVs+tKrCY9zrfVcv3T0B78koG7EUReEsduzyXmzgNH+A6b9FfsYk\nspPtTwoqH2OLv4pSHbj5sMCAd1aWy9u+E2YUWdpJTOgvQga6L4GsIM7nFGWQOHuJ\nTS11hveb3NdW0PzeJJJ+6jDJTMeKLbsGtvsgVr+XvpMcPaIegH5O+A17cgZPHF+f\nchKb/gNXBUP8cx6vw4jGJYORq1PEv7iptIBFfJ6bZLmd6L5RDz7GHeqSk1fOAKdC\n7I23sSSuhqUBXORUovqlFuxqwVN6tA==\n=ESmq\n-----END PGP SIGNATURE-----\n"
+  },
+  "expected": {
+    "signature_type": 0,
+    "error": "bad signature"
+  }
+}

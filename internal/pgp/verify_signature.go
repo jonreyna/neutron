@@ -2,10 +2,13 @@ package pgp
 
 import (
 	"bytes"
+	"crypto"
+	"errors"
 	"fmt"
 
 	"github.com/jonreyna/neutron/internal/pgp/eddsa"
 	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/pkcs1"
 )
 
 // Signature forms this package reads and writes.
@@ -41,6 +44,10 @@ func verifySignature(c *KeyComponent, sig *packet.Signature, signed []byte) erro
 		return fmt.Errorf("signature fields: %w", err)
 	}
 
+	if c.isRSA() {
+		return verifyRSA(c, sig.Hash, digest, mpis)
+	}
+
 	if len(mpis) != eddsaMPIs {
 		return fmt.Errorf("%w: EdDSA signature with %d MPIs", ErrMalformed, len(mpis))
 	}
@@ -55,6 +62,56 @@ func verifySignature(c *KeyComponent, sig *packet.Signature, signed []byte) erro
 	}
 
 	return nil
+}
+
+// verifyRSA checks an RSA signature, its single MPI in mpis, over digest
+// with c's RSA public key.
+func verifyRSA(c *KeyComponent, h packet.HashAlgorithm, digest []byte, mpis []packet.MPI) error {
+
+	if len(mpis) != 1 {
+		return fmt.Errorf("%w: RSA signature with %d MPIs", ErrMalformed, len(mpis))
+	}
+
+	ch, err := rsaHash(h)
+	if err != nil {
+		return err
+	}
+
+	pub, err := c.rsaPublic()
+	if err != nil {
+		return err
+	}
+
+	err = pkcs1.Verify(pub, ch, digest, mpis[0].Bytes)
+	if errors.Is(err, pkcs1.ErrBadSignature) {
+		return fmt.Errorf("%w: key %X: %w", ErrBadSignature, c.fingerprint, err)
+	}
+
+	if err != nil {
+		return fmt.Errorf("key %X: %w", c.fingerprint, err)
+	}
+
+	return nil
+}
+
+// rsaHash returns the [crypto.Hash] for an RSA signature's hash, which
+// names its DigestInfo. It returns [ErrUnsupported] for any hash but
+// SHA-256, SHA-384 and SHA-512.
+func rsaHash(h packet.HashAlgorithm) (crypto.Hash, error) {
+
+	switch h {
+	case packet.HashSHA256:
+		return crypto.SHA256, nil
+	case packet.HashSHA384:
+		return crypto.SHA384, nil
+	case packet.HashSHA512:
+		return crypto.SHA512, nil
+	case packet.HashMD5, packet.HashSHA1, packet.HashRIPEMD160, packet.HashSHA224, packet.HashSHA3256,
+		packet.HashSHA3512:
+		return 0, fmt.Errorf("%w: RSA signature hash %s", ErrUnsupported, h)
+	default:
+		return 0, fmt.Errorf("%w: RSA signature hash %s", ErrUnsupported, h)
+	}
 }
 
 // signatureDigest hashes signed and then sig's trailer with sig's hash
@@ -86,7 +143,7 @@ func checkSignature(c *KeyComponent, sig *packet.Signature) error {
 		return fmt.Errorf("%w: signature version %d", ErrUnsupported, sig.Version)
 	}
 
-	if !c.canSign() {
+	if !c.canVerify() {
 		return fmt.Errorf("%w: key %X: %s signatures", ErrUnsupported, c.fingerprint, c.Public.Algorithm)
 	}
 

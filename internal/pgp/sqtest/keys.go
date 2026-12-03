@@ -14,9 +14,19 @@ func GenerateKey(tb testing.TB, profile, password string) []byte {
 
 	tb.Helper()
 
+	return GenerateKeySuite(tb, profile, "cv25519", password)
+}
+
+// GenerateKeySuite returns a new throwaway secret key from sq key
+// generate with the cipher suite named suite (cv25519, rsa2k, rsa3k or
+// rsa4k), as [GenerateKey] does.
+func GenerateKeySuite(tb testing.TB, profile, suite, password string) []byte {
+
+	tb.Helper()
+
 	dir := tb.TempDir()
 	args := []string{
-		"key", "generate", "--own-key", "--profile", profile, "--cipher-suite", "cv25519",
+		"key", "generate", "--own-key", "--profile", profile, "--cipher-suite", suite,
 		"--userid", "<oracle@example.invalid>", "--output", "-", "--rev-cert", dir + "/rev.pgp",
 	}
 
