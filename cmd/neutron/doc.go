@@ -63,7 +63,12 @@
 // store snapshot:
 //
 //	neutron restore --from /my-files/DIR --to DIR [--overwrite] [--profile NAME]
+//	                [--concurrency-folders N] [--concurrency-files N]
 //	neutron restore --state [--profile NAME]
+//
+// It lists up to --concurrency-folders folders (default 8) and downloads up
+// to --concurrency-files files (default 12) at once, and skips files that
+// already match, so an interrupted restore can be run again.
 //
 // verify downloads synced files again and checks their SHA-1 (a sample,
 // --all, or only one --writer). repair rewrites files uploaded by a writer
