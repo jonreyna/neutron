@@ -146,7 +146,7 @@ func runLiveRepair(
 	proc *process,
 ) error {
 
-	clients, err := openRepairClients(ctx, prof, opts.apiURL, proc.transport)
+	clients, err := openRepairClients(ctx, prof, opts.apiURL, proc)
 	if err != nil {
 		return err
 	}
@@ -187,12 +187,13 @@ func runLiveRepair(
 }
 
 // openRepairClients unlocks prof's session and constructs nodes, upload, and
-// download clients for repair.
+// download clients for repair, using proc's transport and diagnostic
+// logger.
 func openRepairClients(
 	ctx context.Context,
 	prof profile.Profile,
 	apiURL string,
-	transport http.RoundTripper,
+	proc *process,
 ) (*syncClients, error) {
 
 	clientUID, err := prof.ClientUID()
@@ -200,12 +201,12 @@ func openRepairClients(
 		return nil, fmt.Errorf("load client UID: %w", err)
 	}
 
-	acct, err := openProfileAccount(prof, apiURL, transport)
+	acct, err := openProfileAccount(prof, apiURL, proc.transport)
 	if err != nil {
 		return nil, err
 	}
 
-	return buildSyncClients(ctx, acct, clientUID)
+	return buildSyncClients(ctx, acct, clientUID, proc.diagnosticLogger())
 }
 
 // openProfileAccount reads prof's session and constructs an account.Client

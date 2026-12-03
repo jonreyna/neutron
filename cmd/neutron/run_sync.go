@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path"
@@ -416,7 +417,7 @@ func runSyncWithAccount(
 	proc *process,
 ) error {
 
-	clients, err := buildSyncClients(ctx, acct, clientUID)
+	clients, err := buildSyncClients(ctx, acct, clientUID, proc.diagnosticLogger())
 	if err != nil {
 		return err
 	}
@@ -446,11 +447,12 @@ func runSyncWithAccount(
 }
 
 // buildSyncClients unlocks account keys and wires nodes, upload, download,
-// and events clients for a sync run.
+// and events clients for a sync run, each logging to logger.
 func buildSyncClients(
 	ctx context.Context,
 	acct *account.Client,
 	clientUID string,
+	logger *slog.Logger,
 ) (*syncClients, error) {
 
 	keyrings, err := acct.Unlock(ctx)
@@ -458,7 +460,7 @@ func buildSyncClients(
 		return nil, fmt.Errorf("unlock account keys: %w", err)
 	}
 
-	nodesStore, err := nodes.New(&nodes.Config{API: acct.APIClient(), Keyrings: keyrings})
+	nodesStore, err := nodes.New(&nodes.Config{API: acct.APIClient(), Keyrings: keyrings, Logger: logger})
 	if err != nil {
 		return nil, fmt.Errorf("create node store: %w", err)
 	}
@@ -468,14 +470,16 @@ func buildSyncClients(
 		Nodes:     nodesStore,
 		ClientUID: clientUID,
 		Tool:      toolVersion(),
+		Logger:    logger,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create upload client: %w", err)
 	}
 
 	evClient, err := events.New(&events.Config{
-		API:   acct.APIClient(),
-		Nodes: nodesStore,
+		API:    acct.APIClient(),
+		Nodes:  nodesStore,
+		Logger: logger,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create events client: %w", err)
@@ -485,6 +489,7 @@ func buildSyncClients(
 		API:                    acct.APIClient(),
 		Nodes:                  nodesStore,
 		RequireCompressedXAttr: true,
+		Logger:                 logger,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create download client: %w", err)
@@ -541,6 +546,7 @@ func runSyncWithStore(
 		MaxDelete:      opts.maxDelete,
 		DryRun:         opts.dryRun,
 		Observer:       buildSyncObserver(skipWriter, tracker),
+		Logger:         proc.diagnosticLogger(),
 	})
 	if err != nil {
 		return errors.Join(fmt.Errorf("create sync pipeline: %w", err), skipWriter.Close())

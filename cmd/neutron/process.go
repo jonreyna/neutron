@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -26,6 +27,14 @@ type process struct {
 	transport http.RoundTripper
 	// quirks optionally overrides [cryptomodel.KnownQuirks] for tests.
 	quirks []cryptomodel.Quirk
+}
+
+// diagnosticLogger returns the logger for warnings and other diagnostics
+// from the sync, watch and repair machinery: text lines on stderr at info
+// level and above, so a watch run under systemd lands them in the journal.
+func (p *process) diagnosticLogger() *slog.Logger {
+
+	return slog.New(slog.NewTextHandler(p.stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 }
 
 // activeQuirks returns proc.quirks when set, or [cryptomodel.KnownQuirks].
