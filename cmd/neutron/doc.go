@@ -37,14 +37,47 @@
 // Drive, listed with their SHA-1 digests, for checking with Proton's
 // official CLI and the web app.
 //
-// --api-url points either command at another API, such as the fake server
-// in internal/drive/drivetest. The other commands are reported as not
-// implemented yet.
+// sync uploads a local folder to a Drive folder, the backup:
+//
+//	neutron sync --source DIR --dest /my-files/DIR [--profile NAME] [flags]
+//
+// It walks DIR, skips what the profile's manifest store shows is unchanged,
+// uploads new files and new revisions of changed ones, and with --delete
+// moves items deleted locally to Drive's trash (at most --max-delete).
+// --dry-run reports what it would do. A run that finishes uploads a
+// snapshot of the manifest store to Drive for restore --state.
+//
+// watch runs an initial reconcile, then keeps the folder in sync from
+// inotify events, with the same flags as sync plus --quiet-period,
+// --max-delay, --remote-poll and --reconcile-every:
+//
+//	neutron watch --source DIR --dest /my-files/DIR [--profile NAME] [flags]
+//
+// A rename or move inside DIR moves the Drive node without uploading it
+// again. Warnings go to stderr, which the systemd unit in contrib/systemd
+// sends to the journal. status prints what a running watch is doing:
+//
+//	neutron status [--profile NAME]
+//
+// restore downloads a Drive folder, or with --state the profile's manifest
+// store snapshot:
+//
+//	neutron restore --from /my-files/DIR --to DIR [--overwrite] [--profile NAME]
+//	neutron restore --state [--profile NAME]
+//
+// verify downloads synced files again and checks their SHA-1 (a sample,
+// --all, or only one --writer). repair rewrites files uploaded by a writer
+// with a known bug (--writer or --bug, with --dry-run to list them). manifest
+// inspects the local store: get, ls, dump, stats, check and writers.
+//
+// --api-url points the network commands at another API, such as the fake
+// server in internal/drive/drivetest. Every command prints its flags with
+// -h.
 //
 // Exit codes:
 //
 //	0    clean run
-//	1    some items failed, or the command is not implemented yet
+//	1    some items failed
 //	2    usage error
 //	3    quota exceeded
 //	4    authentication failed
