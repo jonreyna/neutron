@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -61,6 +62,47 @@ func TestRun(t *testing.T) {
 
 			if got := stderr.String(); got != tc.wantStderr {
 				t.Errorf("stderr = %q, want %q", got, tc.wantStderr)
+			}
+		})
+	}
+}
+
+// TestRunCommandHelpExitsZero checks that a command's -h prints its flags
+// to stderr and exits 0, with no error line.
+func TestRunCommandHelpExitsZero(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		args      []string
+		wantUsage string
+	}{
+		{name: "login", args: []string{"login", "-h"}, wantUsage: "Usage of login"},
+		{name: "probe", args: []string{"probe", "-h"}, wantUsage: "Usage of probe"},
+		{name: "sync", args: []string{"sync", "-h"}, wantUsage: "Usage of sync"},
+		{name: "watch", args: []string{"watch", "-h"}, wantUsage: "Usage of watch"},
+		{name: "status", args: []string{"status", "-h"}, wantUsage: "Usage of status"},
+		{name: "restore", args: []string{"restore", "-h"}, wantUsage: "Usage of restore"},
+		{name: "verify", args: []string{"verify", "-h"}, wantUsage: "Usage of verify"},
+		{name: "repair", args: []string{"repair", "-h"}, wantUsage: "Usage of repair"},
+		{name: "manifest", args: []string{"manifest", "-h"}, wantUsage: "Usage of manifest"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+
+			err := run(t.Context(), tc.args, &process{stdout: &stdout, stderr: &stderr, getenv: func(string) string { return "" }})
+			if err != nil {
+				t.Fatalf("run(%q) error = %v, want nil", tc.args, err)
+			}
+
+			if !strings.Contains(stderr.String(), tc.wantUsage) {
+				t.Fatalf("stderr = %q, want it to contain %q", stderr.String(), tc.wantUsage)
 			}
 		})
 	}
