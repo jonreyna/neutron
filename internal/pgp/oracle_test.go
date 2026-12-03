@@ -303,7 +303,7 @@ func TestSqInspectsOurNodeKey(t *testing.T) {
 			}
 
 			want := []string{
-				"Version: 4", "S2K: Iterated", "Hash: SHA256", "Hash bytes: 16777216", "Sym. algo: AES-256",
+				"Version: 4", "S2K: Iterated", "Hash: SHA256", "Hash bytes: 65536", "Sym. algo: AES-256",
 				"Features: SEIPDv1",
 			}
 			absent := "AEAD preferences: AES256+GCM"

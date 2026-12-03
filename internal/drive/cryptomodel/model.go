@@ -18,7 +18,7 @@ import (
 )
 
 // Model implements [Interface] for Proton Drive's current OpenPGP crypto
-// format ("openpgp-v1.5", writer format version 1). It writes AEAD content
+// format ("openpgp-v1.5", writer format version 2). It writes AEAD content
 // for new files, keeps all metadata non-AEAD, and reads both AEAD and
 // legacy formats. Model is safe for concurrent use.
 type Model struct {
@@ -38,7 +38,9 @@ const (
 	LegacyModelID = "openpgp-v1"
 	// CurrentWriterFormatVersion is bumped whenever Model's output bytes
 	// change, even for harmless changes.
-	CurrentWriterFormatVersion = 1
+	// Version 2 locks node keys with S2K count 96, matching Proton's
+	// clients, where version 1 used 224.
+	CurrentWriterFormatVersion = 2
 	// driveKeyUserID matches OpenPGP.js / ProtonDriveApps/sdk node keys.
 	driveKeyUserID = "Drive key"
 	// passphraseRandomBytes is the entropy length (32 bytes) before base64

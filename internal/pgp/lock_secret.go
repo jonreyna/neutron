@@ -14,15 +14,22 @@ import (
 // Secret key protection this package writes: S2K usage 254, AES-256 and
 // iterated and salted S2K with SHA2-256, never Argon2 (rclone#9844).
 const (
+	// lockUsage is the S2K usage octet: 254, CFB with a SHA-1 check.
+	lockUsage = packet.S2KUsageCFB
+	// lockS2KType is the S2K specifier type.
+	lockS2KType = packet.S2KIteratedSalted
 	// lockCipher encrypts the secret material.
 	lockCipher = packet.CipherAES256
 	// lockHash is the S2K hash.
 	lockHash = packet.HashSHA256
 	// lockSaltSize is the S2K salt size.
 	lockSaltSize = 8
-	// lockCount is the coded S2K octet count: 224 codes 16,777,216
-	// octets, OpenPGP.js's default. D3 compares it with Proton's keys.
-	lockCount = 224
+	// lockCount is the coded S2K octet count: 96 codes 65,536 octets, the
+	// count on every node key that Proton's web app and official CLI
+	// upload (testdata/vectors/proton-golden). A node key's passphrase is
+	// 32 random bytes, so a higher count adds CPU time to every file and
+	// folder without adding protection.
+	lockCount = 96
 )
 
 // errEmptyPassphrase reports an attempt to lock a key with an empty
@@ -38,7 +45,7 @@ func lockSecret(rand io.Reader, pub *packet.PublicKey, fields, passphrase []byte
 	}
 
 	spec := packet.S2K{
-		Type:  packet.S2KIteratedSalted,
+		Type:  lockS2KType,
 		Hash:  lockHash,
 		Salt:  make([]byte, lockSaltSize),
 		Count: lockCount,
@@ -76,7 +83,7 @@ func lockSecret(rand io.Reader, pub *packet.PublicKey, fields, passphrase []byte
 
 	return &packet.SecretKey{
 		Public: *pub,
-		Usage:  packet.S2KUsageCFB,
+		Usage:  lockUsage,
 		Cipher: lockCipher,
 		S2K:    spec,
 		IV:     iv,
