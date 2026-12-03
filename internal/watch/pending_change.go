@@ -17,4 +17,8 @@ type pendingChange struct {
 	isDelete bool
 	// isDir marks a directory event.
 	isDir bool
+	// rescan marks a check queued after a move rather than a local event.
+	// A rescanned file uploads only when it no longer matches its manifest
+	// record; a remote change alone (a dirty node) doesn't send it again.
+	rescan bool
 }

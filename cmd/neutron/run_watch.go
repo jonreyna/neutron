@@ -242,7 +242,7 @@ func executeWatchRun(
 		return err
 	}
 
-	clients, err := buildSyncClients(ctx, acct, clientUID)
+	clients, err := buildSyncClients(ctx, acct, clientUID, proc.diagnosticLogger())
 	if err != nil {
 		return err
 	}
@@ -332,6 +332,7 @@ func runWatchDaemon(
 		MaxDelay:       opts.maxDelay,
 		RemotePoll:     opts.remotePoll,
 		ReconcileEvery: opts.reconcileEvery,
+		Logger:         proc.diagnosticLogger(),
 	})
 	if err != nil {
 		return fmt.Errorf("create watch daemon: %w", err)
