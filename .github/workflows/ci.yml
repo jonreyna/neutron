@@ -55,7 +55,9 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Test in random order, three times, with the race detector
-        run: go test -race -shuffle=on -count=3 ./...
+        # The upload tests lock a node key with iterated S2K per file, which the
+        # race detector slows enough that three runs pass the default 10m.
+        run: go test -race -shuffle=on -count=3 -timeout=30m ./...
       - name: Measure coverage
         run: |
           go test -covermode=atomic -coverprofile=coverage.out ./...
