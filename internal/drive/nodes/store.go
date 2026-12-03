@@ -227,6 +227,12 @@ func (s *Store) CacheLen() int { return s.cache.len() }
 // CacheCap returns the configured capacity bound of the LRU cache.
 func (s *Store) CacheCap() int { return s.cache.cap() }
 
+// VerifyKeys returns the public verification keyring for email, falling back
+// to all unlocked account keys when email is empty or unknown.
+func (s *Store) VerifyKeys(email string) *pgp.Keyring {
+	return s.verifyKeysFor(email, nil)
+}
+
 // ensureBootstrap returns the cached [bootstrapState] or performs a single
 // deduplicated GET /drive/v2/shares/my-files bootstrap.
 func (s *Store) ensureBootstrap(ctx context.Context) (*bootstrapState, error) {
