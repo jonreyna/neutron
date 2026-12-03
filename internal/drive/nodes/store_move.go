@@ -108,6 +108,13 @@ func (s *Store) renameInPlace(
 
 // moveAcrossFolders re-encrypts name and node passphrase to dstParent and
 // calls MoveLink.
+//
+// Like the SDK's nodesManagement.ts moveNode, it sends the node passphrase
+// signature and SignatureEmail only when the node has no key author (an
+// anonymous upload). Proton rejects a move that re-signs a node that already
+// has one with 422 Code=2000 ("You might be using an outdated app"), and the
+// existing signature still verifies, since the passphrase itself is
+// unchanged.
 func (s *Store) moveAcrossFolders(
 	ctx context.Context,
 	boot *bootstrapState,
@@ -138,27 +145,29 @@ func (s *Store) moveAcrossFolders(
 	}
 
 	req := &api.MoveLinkRequest{
-		ParentLinkID:            dstParent.Node.ID,
-		Name:                    encName,
-		Hash:                    newHash,
-		OriginalHash:            entry.Node.NameHash,
-		NodePassphrase:          encPass.ArmoredPassphrase,
-		NodePassphraseSignature: encPass.ArmoredPassphraseSignature,
-		NameSignatureEmail:      boot.signingAddress.Email,
-		SignatureEmail:          boot.signingAddress.Email,
+		ParentLinkID:       dstParent.Node.ID,
+		Name:               encName,
+		Hash:               newHash,
+		OriginalHash:       entry.Node.NameHash,
+		NodePassphrase:     encPass.ArmoredPassphrase,
+		NameSignatureEmail: boot.signingAddress.Email,
 	}
+
+	keyAuthor := entry.Node.SignatureEmail
+	if keyAuthor == "" {
+		req.NodePassphraseSignature = encPass.ArmoredPassphraseSignature
+		req.SignatureEmail = boot.signingAddress.Email
+		keyAuthor = boot.signingAddress.Email
+	}
+
 	if err := s.api.MoveLink(ctx, boot.volumeID, entry.Node.ID, req); err != nil {
 		return nil, fmt.Errorf("move node %s to %s/%q: %w", entry.Node.ID, dstParent.Node.ID, newName, err)
 	}
 
-	return cloneMovedEntry(
-		entry,
-		dstParent.Node.ID,
-		newName,
-		newHash,
-		boot.signingAddress.Email,
-		encPass.SessionKey,
-	), nil
+	moved := cloneMovedEntry(entry, dstParent.Node.ID, newName, newHash, boot.signingAddress.Email, encPass.SessionKey)
+	moved.Node.SignatureEmail = keyAuthor
+
+	return moved, nil
 }
 
 // cloneMovedEntry builds an updated cached [Entry] after a move or rename.
@@ -181,7 +190,6 @@ func cloneMovedEntry(
 	keys := *prev.Keys
 	if newPassSK != nil {
 		keys.PassphraseSessionKey = newPassSK
-		node.SignatureEmail = sigEmail
 	}
 
 	return &Entry{Node: node, Keys: &keys}

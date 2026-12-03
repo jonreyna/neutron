@@ -287,6 +287,98 @@ func TestWatchRenameFileAnd1000FileDirUsesZeroBlockUploads(t *testing.T) {
 	}
 }
 
+// TestWatchMoveAcrossFoldersUsesZeroBlockUploads verifies a file or a
+// folder moved into another folder moves its Drive node, with no block
+// uploads, and leaves nothing behind in the old folder.
+func TestWatchMoveAcrossFoldersUsesZeroBlockUploads(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		// oldRel and newRel are the source-relative paths before and after.
+		oldRel, newRel string
+		// wantKeys are the manifest (dir, name) keys that must exist after.
+		wantKeys [][2]string
+	}{
+		{
+			name:     "file into a sibling folder",
+			oldRel:   "a/one.txt",
+			newRel:   "b/one-moved.txt",
+			wantKeys: [][2]string{{"b", "one-moved.txt"}},
+		},
+		{
+			name:     "folder into a sibling folder",
+			oldRel:   "a/sub",
+			newRel:   "b/sub-moved",
+			wantKeys: [][2]string{{"b", "sub-moved"}, {"b/sub-moved", "two.txt"}},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx, _ := newWatchFixture(t, nil)
+			fx.writeFile(t, "a/one.txt", []byte("one"))
+			fx.writeFile(t, "a/sub/two.txt", []byte("two"))
+			fx.writeFile(t, "b/keep.txt", []byte("keep"))
+
+			_, wait := startDaemon(t, &watch.Config{
+				Profile:        "move-across-test",
+				Source:         fx.sourceDir,
+				Dest:           "/my-files/watch-move",
+				StateDir:       fx.stateDir,
+				Store:          fx.manifest,
+				Backend:        fx.backend,
+				QuietPeriod:    100 * time.Millisecond,
+				MaxDelay:       time.Second,
+				RemotePoll:     time.Hour,
+				ReconcileEvery: time.Hour,
+			})
+
+			blocksBefore := fx.blockUploads.Load()
+
+			oldAbs := filepath.Join(fx.sourceDir, filepath.FromSlash(tc.oldRel))
+			newAbs := filepath.Join(fx.sourceDir, filepath.FromSlash(tc.newRel))
+			if err := os.Rename(oldAbs, newAbs); err != nil {
+				t.Fatalf("rename %s: %v", tc.oldRel, err)
+			}
+
+			waitUntil(t, "move applied", func() bool {
+				st, err := watch.ReadStatus(fx.stateDir)
+				return err == nil && st.Moves >= 1
+			})
+
+			if got := fx.blockUploads.Load() - blocksBefore; got != 0 {
+				t.Fatalf("block uploads during move = %d, want 0", got)
+			}
+
+			for _, key := range tc.wantKeys {
+				if _, err := fx.manifest.Get(key[0], key[1]); err != nil {
+					t.Fatalf("manifest missing %s/%s: %v", key[0], key[1], err)
+				}
+			}
+
+			ctx := t.Context()
+			newPath := "/my-files/watch-move/" + tc.newRel
+			if _, err := fx.nodesStore.Resolve(ctx, newPath, nodes.ResolveExisting); err != nil {
+				t.Fatalf("Resolve %s: %v", newPath, err)
+			}
+
+			oldPath := "/my-files/watch-move/" + tc.oldRel
+			if _, err := fx.nodesStore.Resolve(ctx, oldPath, nodes.ResolveExisting); err == nil {
+				t.Fatalf("Resolve %s succeeded after the move", oldPath)
+			}
+
+			if err := wait(); err != nil {
+				t.Fatalf("wait: %v", err)
+			}
+		})
+	}
+}
+
 // TestWatchNewDirWithPreexistingFilesUploadsAll verifies files already
 // present inside a newly created or moved-in directory are uploaded.
 func TestWatchNewDirWithPreexistingFilesUploadsAll(t *testing.T) {
