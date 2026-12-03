@@ -91,12 +91,33 @@ Version 1 used 224 (16,777,216 octets), which cost about 54 ms of CPU per
 secret key packet, two per node key, on every file and folder. Added
 `TestLockSecretMatchesProtonClients` and row 19.
 
+Every row was run at ff5a478, and every break failed `go test ./...`, so
+the oracle run wasn't needed.
+
 | # | Result | Tests that failed (a selection) |
 |---|---|---|
+| 1 | Caught | `TestEncryptPacketVersions`, `TestDecryptPairsVersions`, `ExampleEncrypt`, harness round trips with AEAD |
+| 2 | Caught | `TestUploadRevisionKeepsContentFormat/legacy_file,_small_revision` |
+| 3 | Caught | `TestSealSalts`, harness `session keys and salts are fresh`, RFC 9580 A.11 vector |
+| 4 | Caught | `TestGenerateSessionKeyReadsItsReader`, harness `session keys and salts are fresh`, model harness `freshness of keys and session keys` |
+| 5 | Caught | `TestOpenIntegrity`, harness `a flipped bit fails integrity`, `gnupg-decrypt-flipped` vector |
+| 6 | Caught | model harness `detached signatures are binary/block signature`, `TestEncryptBlockAllocs` |
+| 7 | Caught | model harness `node keys and packet flags` |
+| 8 | Caught | model harness `names validation and lookup hashes`, multi-block golden vectors |
+| 9 | Caught | model harness `xattr compression and 18000 blocks`, `TestVerifyRepairFakeBugAndStateSnapshot` |
+| 10 | Caught | multi-block golden vectors (web app and CLI) |
+| 11 | Caught | `TestUploadCommitsAtBlockBoundaries`, `TestOpenFullAndRangeReadsAcrossBlockBoundaries`, `TestRestoreTreeSHA1MtimeOverwriteAndResume` |
+| 12 | Caught | `TestMessageKeyVectors`, harness `seipd vectors`, all six golden vectors |
+| 13 | Caught | `TestGenerateSessionKeyReadsItsReader` |
+| 14 | Caught | `TestUploadLogsNoKeyMaterial` (both revision cases) |
+| 15 | Caught | `TestDecompressStopsAtLimit`, `TestDecryptLimitsDecompression` |
+| 16 | Caught | `TestErrors/OCB`, `sq-decrypt-ocb` vector, RFC 9580 A.10 vector |
+| 17 | Caught | `TestBodyLengthRoundTrip/largest_length` |
+| 18 | Caught | `TestMoveFailureModeRow18WrongParentHashKey` |
 | 19 | Caught | `TestLockSecretMatchesProtonClients` (every golden vector) |
 
-Rows 1 to 18 break code this change doesn't touch, so they weren't run
-again. Run every row before freezing writer format version 2.
+Writer format version 2 is ready to freeze once the real account's public
+keys and probe are checked.
 
 ### 2026-12-02: `openpgp-v1.5`, writer format version 1
 

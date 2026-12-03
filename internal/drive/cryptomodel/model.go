@@ -18,7 +18,7 @@ import (
 )
 
 // Model implements [Interface] for Proton Drive's current OpenPGP crypto
-// format ("openpgp-v1.5", writer format version 1). It writes AEAD content
+// format ("openpgp-v1.5", writer format version 2). It writes AEAD content
 // for new files, keeps all metadata non-AEAD, and reads both AEAD and
 // legacy formats. Model is safe for concurrent use.
 type Model struct {
