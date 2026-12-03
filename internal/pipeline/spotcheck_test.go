@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha1" //nolint:gosec // G505: Proton Drive XAttr uses SHA-1 content digests
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -39,6 +40,10 @@ const (
 	// spotCheckDefaultCLI is the default Proton Drive official CLI binary.
 	spotCheckDefaultCLI = "proton-drive"
 )
+
+// errNameMismatch reports a local download path whose base name differs
+// from the remote name the official CLI writes.
+var errNameMismatch = errors.New("name mismatch")
 
 // TestSpotCheck is a read-only cross-check of up to 50 synced records from
 // NEUTRON_SPOTCHECK_PROFILE, downloaded via Proton's official CLI and
@@ -235,13 +240,25 @@ func officialCLIBinary(t *testing.T) string {
 }
 
 // downloadWithOfficialCLI downloads remotePath to outFile via proton-drive.
+// The official CLI downloads into a folder under the remote name, so
+// outFile's base name must match remotePath's; the folder holding outFile
+// should be empty, and a local file already there is replaced.
 func downloadWithOfficialCLI(ctx context.Context, cliBin, remotePath, outFile string) error {
 
+	if path.Base(remotePath) != filepath.Base(outFile) {
+		return fmt.Errorf("%w: %s for %s", errNameMismatch, outFile, remotePath)
+	}
+
 	//nolint:gosec // G204: cliBin is resolved via LookPath in live_proton test
-	cmd := exec.CommandContext(ctx, cliBin, "download", remotePath, outFile)
+	cmd := exec.CommandContext(ctx, cliBin, "filesystem", "download", "--file-conflict-strategy", "remove",
+		remotePath, filepath.Dir(outFile))
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("%s download %s: %w (%s)", cliBin, remotePath, err, strings.TrimSpace(string(output)))
+		return fmt.Errorf("%s filesystem download %s: %w (%s)", cliBin, remotePath, err, strings.TrimSpace(string(output)))
+	}
+
+	if _, err := os.Stat(outFile); err != nil {
+		return fmt.Errorf("%s filesystem download %s: %w (%s)", cliBin, remotePath, err, strings.TrimSpace(string(output)))
 	}
 
 	return nil

@@ -298,9 +298,10 @@ func runLiveStep4ExternalEvents(ctx context.Context, t *testing.T, h *liveHarnes
 	}
 
 	//nolint:gosec // G204: cliBin is resolved via LookPath in live_proton test
-	if out, err := exec.CommandContext(ctx, cliBin, "upload", tmpEdit, path.Join(h.destPath, "small.bin")).CombinedOutput(); err != nil {
-		t.Logf("official CLI edit step skipped (%v): %s", err, strings.TrimSpace(string(out)))
-		return
+	cliUpload := exec.CommandContext(ctx, cliBin, "filesystem", "upload", "--file-conflict-strategy", "create-new-revision",
+		tmpEdit, h.destPath)
+	if out, err := cliUpload.CombinedOutput(); err != nil {
+		t.Fatalf("Run 4 official CLI upload of a new small.bin revision: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 
 	sum := runLiveSync(ctx, t, h, false)
