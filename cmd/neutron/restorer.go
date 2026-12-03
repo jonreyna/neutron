@@ -13,10 +13,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jonreyna/neutron/internal/drive/download"
 	"github.com/jonreyna/neutron/internal/drive/nodes"
+	"github.com/jonreyna/neutron/internal/syncx"
 )
 
 // restorer recursively downloads a remote Proton Drive folder or file into a
@@ -28,6 +30,10 @@ type restorer struct {
 	downloader *download.Client
 	// overwrite allows replacing differing existing local files.
 	overwrite bool
+	// folderWorkers caps how many remote folders are listed at once.
+	folderWorkers int
+	// fileWorkers caps how many files are downloaded at once.
+	fileWorkers int
 	// summary records counts for the final past-tense output line.
 	summary restoreSummary
 }
@@ -62,7 +68,7 @@ func (r *restorer) restoreNode(ctx context.Context, node *nodes.Node, destDir st
 	}
 
 	if node.IsFolder() {
-		return r.restoreDir(ctx, node, destDir)
+		return r.restoreTree(ctx, node, destDir)
 	}
 
 	if err := validateSafeName(node.Name); err != nil {
@@ -76,45 +82,148 @@ func (r *restorer) restoreNode(ctx context.Context, node *nodes.Node, destDir st
 	return r.restoreFile(ctx, node, filepath.Join(destDir, node.Name))
 }
 
-// restoreDir creates dirPath, restores every child in deterministic order,
-// and applies the folder's XAttr mtime after child creation completes.
-func (r *restorer) restoreDir(ctx context.Context, folder *nodes.Node, dirPath string) error {
+// restoreTree restores root and everything below it into dirPath. It walks
+// the tree one level at a time, listing up to folderWorkers folders at
+// once, while up to fileWorkers files download alongside the walk. Folder
+// mtimes are applied last, once every file is written, because creating
+// entries in a directory changes its mtime. The first error stops the
+// restore.
+func (r *restorer) restoreTree(ctx context.Context, root *nodes.Node, dirPath string) error {
 
-	if err := os.MkdirAll(dirPath, restoreDirPerm); err != nil {
-		return fmt.Errorf("create directory %s: %w", dirPath, err)
+	treeCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+
+	files, filesCtx := syncx.NewGroup(treeCtx)
+	files.SetLimit(r.fileWorkers)
+
+	folders, walkErr := r.walkFolders(filesCtx, files, restoreFolder{node: root, path: dirPath})
+	if walkErr != nil {
+		cancel(walkErr)
 	}
 
-	r.summary.dirsCreated++
-
-	children, err := r.listSortedChildren(ctx, folder.ID)
-	if err != nil {
+	if err := restoreTreeErr(walkErr, files.Wait()); err != nil {
 		return err
 	}
 
-	for i := range children {
-		if err := r.restoreChild(ctx, &children[i], dirPath); err != nil {
-			return err
-		}
-	}
-
-	r.applyFolderModTime(ctx, folder.ID, dirPath)
-
-	return nil
+	return r.applyFolderModTimes(ctx, folders)
 }
 
-// restoreChild validates child's name and restores it inside dirPath.
-func (r *restorer) restoreChild(ctx context.Context, child *nodes.Node, dirPath string) error {
+// restoreTreeErr picks the error that stopped a restore: a failed download
+// cancels the walk, so the walk's cancellation then hides the real cause,
+// while a failed walk cancels the downloads.
+func restoreTreeErr(walkErr, filesErr error) error {
 
-	if err := validateSafeName(child.Name); err != nil {
-		return err
+	if walkErr != nil && (filesErr == nil || !errors.Is(walkErr, context.Canceled)) {
+		return walkErr
 	}
 
-	target := filepath.Join(dirPath, child.Name)
-	if child.IsFolder() {
-		return r.restoreDir(ctx, child, target)
+	return filesErr
+}
+
+// walkFolders creates root.path and every folder below it, level by level,
+// and hands each file to files. It returns every folder it created, root
+// first.
+func (r *restorer) walkFolders(ctx context.Context, files *syncx.Group, root restoreFolder) ([]restoreFolder, error) {
+
+	if err := os.MkdirAll(root.path, restoreDirPerm); err != nil {
+		return nil, fmt.Errorf("create directory %s: %w", root.path, err)
 	}
 
-	return r.restoreFile(ctx, child, target)
+	r.summary.dirsCreated.Add(1)
+
+	all := []restoreFolder{root}
+	for level := all; len(level) > 0; {
+		next, err := r.walkLevel(ctx, files, level)
+		if err != nil {
+			return nil, err
+		}
+
+		all = append(all, next...)
+		level = next
+	}
+
+	return all, nil
+}
+
+// walkLevel expands every folder in level, up to folderWorkers at once,
+// and returns their subfolders. fileCtx is the context the queued
+// downloads run under, which outlives this level.
+func (r *restorer) walkLevel(
+	fileCtx context.Context,
+	files *syncx.Group,
+	level []restoreFolder,
+) ([]restoreFolder, error) {
+
+	group, listCtx := syncx.NewGroup(fileCtx)
+	group.SetLimit(r.folderWorkers)
+
+	var (
+		mu   sync.Mutex
+		next []restoreFolder
+	)
+
+	for _, folder := range level {
+		group.Go(func() error {
+
+			subs, err := r.expandFolder(listCtx, fileCtx, files, folder)
+
+			mu.Lock()
+			next = append(next, subs...)
+			mu.Unlock()
+
+			return err
+		})
+	}
+
+	if err := group.Wait(); err != nil {
+		return nil, fmt.Errorf("walk remote folders: %w", err)
+	}
+
+	return next, nil
+}
+
+// expandFolder lists folder's children, creates each child folder, and
+// queues each child file on files to download under fileCtx. It returns the
+// child folders.
+func (r *restorer) expandFolder(
+	listCtx context.Context,
+	fileCtx context.Context,
+	files *syncx.Group,
+	folder restoreFolder,
+) ([]restoreFolder, error) {
+
+	children, err := r.listSortedChildren(listCtx, folder.node.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	var subs []restoreFolder
+	for i := range children {
+		child := &children[i]
+		if err := validateSafeName(child.Name); err != nil {
+			return nil, err
+		}
+
+		target := filepath.Join(folder.path, child.Name)
+		if child.IsFolder() {
+			if err := os.MkdirAll(target, restoreDirPerm); err != nil {
+				return nil, fmt.Errorf("create directory %s: %w", target, err)
+			}
+
+			r.summary.dirsCreated.Add(1)
+			subs = append(subs, restoreFolder{node: child, path: target})
+
+			continue
+		}
+
+		if err := fileCtx.Err(); err != nil {
+			return nil, fmt.Errorf("restore canceled: %w", context.Cause(fileCtx))
+		}
+
+		files.Go(func() error { return r.restoreFile(fileCtx, child, target) })
+	}
+
+	return subs, nil
 }
 
 // listSortedChildren drains folderID's children and sorts them by name.
@@ -136,15 +245,35 @@ func (r *restorer) listSortedChildren(ctx context.Context, folderID string) ([]n
 	return children, nil
 }
 
-// applyFolderModTime sets dirPath's mtime from folderID's XAttr best-effort.
-func (r *restorer) applyFolderModTime(ctx context.Context, folderID, dirPath string) {
+// applyFolderModTimes sets each folder's mtime from its XAttr, up to
+// folderWorkers at once, best-effort. Setting a folder's mtime doesn't
+// change its parent's, so the order doesn't matter.
+func (r *restorer) applyFolderModTimes(ctx context.Context, folders []restoreFolder) error {
 
-	attrs, err := r.downloader.Attributes(ctx, folderID)
-	if err != nil || attrs.ModTime.IsZero() {
-		return
+	group, groupCtx := syncx.NewGroup(ctx)
+	group.SetLimit(r.folderWorkers)
+
+	for _, folder := range folders {
+		group.Go(func() error {
+
+			attrs, err := r.downloader.Attributes(groupCtx, folder.node.ID)
+			if err == nil && !attrs.ModTime.IsZero() {
+				chtimesBestEffort(folder.path, attrs.ModTime)
+			}
+
+			return nil
+		})
 	}
 
-	chtimesBestEffort(dirPath, attrs.ModTime)
+	if err := group.Wait(); err != nil {
+		return fmt.Errorf("apply folder mtimes: %w", err)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("restore canceled: %w", err)
+	}
+
+	return nil
 }
 
 // restoreFile downloads fileNode to destPath, skipping already-complete
@@ -167,7 +296,7 @@ func (r *restorer) restoreFile(ctx context.Context, fileNode *nodes.Node, destPa
 			chtimesBestEffort(destPath, attrs.ModTime)
 		}
 
-		r.summary.filesSkipped++
+		r.summary.filesSkipped.Add(1)
 
 		return nil
 	}
@@ -177,8 +306,8 @@ func (r *restorer) restoreFile(ctx context.Context, fileNode *nodes.Node, destPa
 		return err
 	}
 
-	r.summary.filesRestored++
-	r.summary.bytesRestored += written
+	r.summary.filesRestored.Add(1)
+	r.summary.bytesRestored.Add(written)
 
 	return nil
 }
