@@ -47,4 +47,4 @@ incidents.
 
 | Bug ID | Date | Affected writer | Impact | Repair mode | Outcome |
 |---|---|---|---|---|---|
-| *(none)* | | | | | Writer format version 1 has no recorded incidents. |
+| *(none)* | | | | | Writer format versions 1 and 2 have no recorded incidents. |

@@ -12,7 +12,7 @@ formats, and event handling stay aligned with Proton's official clients.
 | `neutron` package | `ProtonDriveApps/sdk` path | Status |
 |---|---|---|
 | `internal/drive/api` | `client/js/src/internal/apiService`, `client/js/src/internal/shares/apiService.ts`, `client/js/src/internal/nodes/apiService.ts`, `client/js/src/internal/upload/apiService.ts`, `client/js/src/internal/download/apiService.ts`, `client/js/src/internal/events/apiService.ts` | Implemented (D1) |
-| `internal/drive/cryptomodel` | `client/js/src/crypto`, `client/js/src/internal/nodes/extendedAttributes.ts`, `client/js/src/internal/upload/cryptoService.ts` | Implemented (D3, model `openpgp-v1.5`, writer format 1) |
+| `internal/drive/cryptomodel` | `client/js/src/crypto`, `client/js/src/internal/nodes/extendedAttributes.ts`, `client/js/src/internal/upload/cryptoService.ts` | Implemented (D3, model `openpgp-v1.5`, writer format 2) |
 | `internal/drive/nodes` | `client/js/src/internal/nodes` | Implemented (D4/D7/D8: volume/root, bounded LRU + SingleFlight, resolve, children, createFolder, trash, move/rename) |
 | `internal/drive/upload` | `client/js/src/internal/upload` | Implemented (D5: prepare/send for files up to one block, streaming with batched storage URLs, revisions that keep the file's content format, leftover-draft cleanup, rollback) |
 | `internal/drive/download` | `client/js/src/internal/download` | Implemented (D7: Attributes with missing-ModificationTime fallback, Open with block-aligned range reads, per-block SHA-256 and SEIPD verification, manifest verification) |

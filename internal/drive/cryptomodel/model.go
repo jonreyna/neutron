@@ -38,7 +38,9 @@ const (
 	LegacyModelID = "openpgp-v1"
 	// CurrentWriterFormatVersion is bumped whenever Model's output bytes
 	// change, even for harmless changes.
-	CurrentWriterFormatVersion = 1
+	// Version 2 locks node keys with S2K count 96, matching Proton's
+	// clients, where version 1 used 224.
+	CurrentWriterFormatVersion = 2
 	// driveKeyUserID matches OpenPGP.js / ProtonDriveApps/sdk node keys.
 	driveKeyUserID = "Drive key"
 	// passphraseRandomBytes is the entropy length (32 bytes) before base64

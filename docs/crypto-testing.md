@@ -79,8 +79,24 @@ same bug: code that ignores the random reader it's given, for example.
 | 16 | `internal/pgp/aead/message_key.go` `newMessageKey`: accept OCB and derive a GCM-sized nonce |
 | 17 | `internal/pgp/packet/frame.go` `readBodyLength`: read the five-octet length through `int32` |
 | 18 | `internal/drive/nodes/store_move.go` `Move`: for a move across folders, hash the new name with the source parent's hash key |
+| 19 | `internal/pgp/lock_secret.go`: set `lockCount` back to 224, so node keys no longer match Proton's clients |
 
 ## Log
+
+### 2026-12-03: `openpgp-v1.5`, writer format version 2
+
+Writer format version 2 locks node keys with S2K count byte 96 (65,536
+octets), the count on every node key in the web app and CLI golden vectors.
+Version 1 used 224 (16,777,216 octets), which cost about 54 ms of CPU per
+secret key packet, two per node key, on every file and folder. Added
+`TestLockSecretMatchesProtonClients` and row 19.
+
+| # | Result | Tests that failed (a selection) |
+|---|---|---|
+| 19 | Caught | `TestLockSecretMatchesProtonClients` (every golden vector) |
+
+Rows 1 to 18 break code this change doesn't touch, so they weren't run
+again. Run every row before freezing writer format version 2.
 
 ### 2026-12-02: `openpgp-v1.5`, writer format version 1
 
