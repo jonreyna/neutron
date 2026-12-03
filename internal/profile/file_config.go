@@ -37,6 +37,9 @@ type FileConfig struct {
 	ConcurrencyBlocks int `json:"concurrency_blocks,omitempty"`
 	// MaxBufferBytes overrides the default in-flight byte budget.
 	MaxBufferBytes int64 `json:"max_buffer_bytes,omitempty"`
+	// VerifySample sets the default percentage of uploaded files verified
+	// after each sync run.
+	VerifySample float64 `json:"verify_sample,omitempty"`
 }
 
 // ConfigPath returns the JSON config file path for p under XDG_CONFIG_HOME

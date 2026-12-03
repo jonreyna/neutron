@@ -353,6 +353,18 @@ func (s *Server) handleCommitRevision(w http.ResponseWriter, r *http.Request, li
 	}
 
 	s.mu.Lock()
+	xattrValidator := s.xattrValidator
+	strict := s.strict
+	s.mu.Unlock()
+
+	if strict && xattrValidator != nil {
+		if err := xattrValidator(linkID, req.XAttr); err != nil {
+			writeError(w, http.StatusUnprocessableEntity, api.CodeUnprocessableEntity, err.Error(), nil)
+			return
+		}
+	}
+
+	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	node, rev, found := s.lookupRevisionLocked(linkID, revID)

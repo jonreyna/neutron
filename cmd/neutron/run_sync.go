@@ -17,6 +17,7 @@ import (
 	"github.com/jonreyna/neutron/internal/drive/account"
 	"github.com/jonreyna/neutron/internal/drive/api"
 	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
+	"github.com/jonreyna/neutron/internal/drive/download"
 	"github.com/jonreyna/neutron/internal/drive/events"
 	"github.com/jonreyna/neutron/internal/drive/nodes"
 	"github.com/jonreyna/neutron/internal/drive/upload"
@@ -139,6 +140,7 @@ func registerSyncFlags(fs *flag.FlagSet, opts *syncOptions) {
 	fs.IntVar(&opts.concurrencyFiles, "concurrency-files", opts.concurrencyFiles, "file worker concurrency")
 	fs.IntVar(&opts.concurrencyBlocks, "concurrency-blocks", opts.concurrencyBlocks, "storage block concurrency")
 	fs.Int64Var(&opts.maxBufferBytes, "max-buffer-bytes", opts.maxBufferBytes, "maximum in-flight byte budget")
+	fs.Float64Var(&opts.verifySample, "verify-sample", 0, "percentage of uploaded files to download and verify (0-100)")
 	fs.BoolVar(&opts.dryRun, "dry-run", false, "walk and compare without uploading or mutating store")
 	fs.StringVar(&opts.skipReportPath, "skip-report", "", "path for JSONL skip and failure report")
 	fs.BoolVar(&opts.bench, "bench", false, "print throughput and memory benchmark stats")
@@ -208,6 +210,10 @@ func applyNumericDefaults(cfg *profile.FileConfig, opts *syncOptions, setFlags m
 	if !setFlags["delete"] && cfg.Delete {
 		opts.deleteItems = true
 	}
+
+	if !setFlags["verify-sample"] && cfg.VerifySample > 0 {
+		opts.verifySample = cfg.VerifySample
+	}
 }
 
 // setIntDefault assigns fallback to dst when flagName was not explicitly set
@@ -234,6 +240,13 @@ func validateSyncOptions(opts *syncOptions, stateDir string) error {
 		return err
 	}
 
+	return validateSyncNumericBounds(opts)
+}
+
+// validateSyncNumericBounds checks concurrency, buffer, delete, and verify
+// bounds on opts.
+func validateSyncNumericBounds(opts *syncOptions) error {
+
 	if opts.concurrencyFolders <= 0 || opts.concurrencyFiles <= 0 ||
 		opts.concurrencyBlocks <= 0 || opts.maxBufferBytes <= 0 {
 		return fmt.Errorf("%w: concurrency and --max-buffer-bytes must be positive", errInvalidSyncFlag)
@@ -241,6 +254,10 @@ func validateSyncOptions(opts *syncOptions, stateDir string) error {
 
 	if opts.maxDelete <= 0 {
 		return fmt.Errorf("%w: --max-delete must be positive", errInvalidSyncFlag)
+	}
+
+	if opts.verifySample < 0 || opts.verifySample > percentScale {
+		return fmt.Errorf("%w: --verify-sample must be between 0 and 100", errInvalidSyncFlag)
 	}
 
 	return nil
@@ -315,10 +332,11 @@ func validateSyncPolicies(opts *syncOptions) error {
 	return nil
 }
 
-// buildExcludeMatcher compiles --exclude-from and --exclude patterns.
+// buildExcludeMatcher compiles reserved exclusions plus --exclude-from and
+// --exclude patterns.
 func buildExcludeMatcher(opts *syncOptions) (*filter.Matcher, error) {
 
-	var patterns []string
+	patterns := []string{stateSnapshotDirName + "/"}
 	if opts.excludeFrom != "" {
 		filePats, err := filter.ParseExcludeFile(opts.excludeFrom)
 		if err != nil {
@@ -385,7 +403,8 @@ func executeSyncRun(
 }
 
 // runSyncWithAccount opens the manifest store and skip report, constructs
-// the sync pipeline, executes it, and writes summary output.
+// the sync pipeline, executes it, uploads the state snapshot, and writes
+// summary output.
 func runSyncWithAccount(
 	ctx context.Context,
 	prof profile.Profile,
@@ -397,7 +416,7 @@ func runSyncWithAccount(
 	proc *process,
 ) error {
 
-	backend, err := buildDriveBackend(ctx, acct, clientUID)
+	clients, err := buildSyncClients(ctx, acct, clientUID)
 	if err != nil {
 		return err
 	}
@@ -407,7 +426,7 @@ func runSyncWithAccount(
 		return fmt.Errorf("open manifest store: %w", err)
 	}
 
-	runErr := runSyncWithStore(ctx, opts, matcher, backend, st, gate, proc)
+	runErr := runSyncWithStore(ctx, opts, matcher, clients, st, gate, proc)
 	closeErr := st.Close()
 	if runErr != nil {
 		return errors.Join(runErr, closeErr)
@@ -417,16 +436,22 @@ func runSyncWithAccount(
 		return fmt.Errorf("close manifest store: %w", closeErr)
 	}
 
+	if !opts.dryRun {
+		if snapErr := uploadStateSnapshot(ctx, prof, clients.nodes, clients.uploader); snapErr != nil {
+			return fmt.Errorf("upload state snapshot: %w", snapErr)
+		}
+	}
+
 	return nil
 }
 
-// buildDriveBackend unlocks account keys and wires nodes.Store and
-// upload.Client into a pipeline.DriveBackend.
-func buildDriveBackend(
+// buildSyncClients unlocks account keys and wires nodes, upload, download,
+// and events clients for a sync run.
+func buildSyncClients(
 	ctx context.Context,
 	acct *account.Client,
 	clientUID string,
-) (*pipeline.DriveBackend, error) {
+) (*syncClients, error) {
 
 	keyrings, err := acct.Unlock(ctx)
 	if err != nil {
@@ -456,7 +481,21 @@ func buildDriveBackend(
 		return nil, fmt.Errorf("create events client: %w", err)
 	}
 
-	return pipeline.NewDriveBackend(nodesStore, uploader, nil).WithEvents(evClient), nil
+	downloader, err := download.New(&download.Config{
+		API:                    acct.APIClient(),
+		Nodes:                  nodesStore,
+		RequireCompressedXAttr: true,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create download client: %w", err)
+	}
+
+	return &syncClients{
+		nodes:      nodesStore,
+		uploader:   uploader,
+		downloader: downloader,
+		backend:    pipeline.NewDriveBackend(nodesStore, uploader, nil).WithEvents(evClient),
+	}, nil
 }
 
 // runSyncWithStore runs one sync pass using an open manifest store and
@@ -465,13 +504,13 @@ func runSyncWithStore(
 	ctx context.Context,
 	opts *syncOptions,
 	matcher *filter.Matcher,
-	backend *pipeline.DriveBackend,
+	clients *syncClients,
 	st *store.Store,
 	gate *pace.Gate,
 	proc *process,
 ) error {
 
-	if err := warnKnownBadWriters(proc.stderr, st); err != nil {
+	if err := warnKnownBadWriters(proc.stderr, st, proc.activeQuirks()); err != nil {
 		return err
 	}
 
@@ -480,20 +519,19 @@ func runSyncWithStore(
 		return fmt.Errorf("create directory scanner: %w", err)
 	}
 
-	var skipWriter *report.SkipWriter
-	if strings.TrimSpace(opts.skipReportPath) != "" {
-		skipWriter, err = report.OpenSkipWriter(opts.skipReportPath)
-		if err != nil {
-			return fmt.Errorf("open skip report: %w", err)
-		}
+	skipWriter, err := openOptionalSkipWriter(opts.skipReportPath)
+	if err != nil {
+		return err
 	}
+
+	tracker := newOptionalUploadTracker(opts)
 
 	runner, err := pipeline.New(&pipeline.Config{
 		Source:         opts.source,
 		Dest:           opts.dest,
 		Scanner:        scanner,
 		Store:          st,
-		Backend:        backend,
+		Backend:        clients.backend,
 		FolderWorkers:  opts.concurrencyFolders,
 		FileWorkers:    opts.concurrencyFiles,
 		MaxBufferBytes: opts.maxBufferBytes,
@@ -502,7 +540,7 @@ func runSyncWithStore(
 		Delete:         opts.deleteItems,
 		MaxDelete:      opts.maxDelete,
 		DryRun:         opts.dryRun,
-		Observer:       buildSyncObserver(skipWriter),
+		Observer:       buildSyncObserver(skipWriter, tracker),
 	})
 	if err != nil {
 		return errors.Join(fmt.Errorf("create sync pipeline: %w", err), skipWriter.Close())
@@ -510,16 +548,59 @@ func runSyncWithStore(
 
 	start := time.Now()
 	sum, runErr := runner.Run(ctx)
-	closeErr := skipWriter.Close()
-	if runErr != nil {
+	if closeErr := skipWriter.Close(); runErr != nil || closeErr != nil {
 		return errors.Join(runErr, closeErr)
 	}
 
-	if closeErr != nil {
-		return fmt.Errorf("close skip report: %w", closeErr)
+	if err := runPostSyncVerify(ctx, clients, tracker, opts.verifySample, proc.stderr); err != nil {
+		return err
 	}
 
 	return finishSyncOutput(proc.stdout, &sum, opts, gate, time.Since(start))
+}
+
+// openOptionalSkipWriter opens a JSONL skip report writer when p is non-empty.
+func openOptionalSkipWriter(p string) (*report.SkipWriter, error) {
+
+	if strings.TrimSpace(p) == "" {
+		return nil, nil //nolint:nilnil // nil writer disables skip report cleanly
+	}
+
+	sw, err := report.OpenSkipWriter(p)
+	if err != nil {
+		return nil, fmt.Errorf("open skip report: %w", err)
+	}
+
+	return sw, nil
+}
+
+// newOptionalUploadTracker returns a tracker when post-sync verification is
+// enabled on a non-dry-run sync.
+func newOptionalUploadTracker(opts *syncOptions) *uploadTracker {
+
+	if opts.dryRun || opts.verifySample <= 0 {
+		return nil
+	}
+
+	return &uploadTracker{}
+}
+
+// runPostSyncVerify runs --verify-sample checks when tracker is active.
+func runPostSyncVerify(
+	ctx context.Context,
+	clients *syncClients,
+	tracker *uploadTracker,
+	percent float64,
+	stderr io.Writer,
+) error {
+
+	if tracker == nil {
+		return nil
+	}
+
+	_, err := verifyUploadedSample(ctx, clients.downloader, tracker.snapshot(), percent, stderr)
+
+	return err
 }
 
 // finishSyncOutput prints the past-tense summary and returns
@@ -559,65 +640,107 @@ func finishSyncOutput(
 	return nil
 }
 
-// buildSyncObserver connects skip and permanent failure events to sw.
-func buildSyncObserver(sw *report.SkipWriter) *pipeline.Observer {
+// buildSyncObserver connects skip, permanent failure, and upload events to
+// sw and tracker.
+func buildSyncObserver(sw *report.SkipWriter, tracker *uploadTracker) *pipeline.Observer {
 
-	if sw == nil {
+	if sw == nil && tracker == nil {
 		return nil
 	}
 
-	return &pipeline.Observer{
-		OnSkip: func(entry walk.SkippedEntry) {
+	obs := &pipeline.Observer{}
+	if sw != nil {
+		obs.OnSkip = func(entry walk.SkippedEntry) {
 			sw.Record(report.SkipRecord{
 				Event:  "skip",
 				Path:   entry.RelPath,
 				Reason: entry.Reason.String(),
 				Detail: entry.Detail,
 			})
-		},
-		OnFailure: func(f pipeline.Failure) {
+		}
+		obs.OnFailure = func(f pipeline.Failure) {
 			sw.Record(report.SkipRecord{
 				Event:  "failure",
 				Path:   f.RelPath,
 				Reason: "failed",
 				Detail: f.Err.Error(),
 			})
-		},
+		}
 	}
+
+	if tracker != nil {
+		obs.OnUploaded = tracker.record
+	}
+
+	return obs
 }
 
-// warnKnownBadWriters checks stored writer records against
-// [cryptomodel.QuirksForWriter] and prints a past-tense warning to stderr if
-// any known-bad writers are present.
-func warnKnownBadWriters(stderr io.Writer, st *store.Store) error {
+// warnKnownBadWriters counts synced files in st matching quirks and prints
+// a past-tense warning to stderr for each affected known-bad writer.
+func warnKnownBadWriters(stderr io.Writer, st *store.Store, quirks []cryptomodel.Quirk) error {
+
+	if len(quirks) == 0 {
+		return nil
+	}
+
+	counts, err := countFilesByWriter(st)
+	if err != nil {
+		return err
+	}
 
 	for _, w := range st.Writers() {
-		if w.External {
+		if w.External || counts[w.ID] == 0 {
 			continue
 		}
 
-		quirks := cryptomodel.QuirksForWriter(cryptomodel.WriterIdentity{
-			Tool:   w.Tool,
-			Model:  w.Model,
-			Format: w.Format,
-		})
-		if len(quirks) > 0 {
-			_, err := fmt.Fprintf(
-				stderr,
-				"detected known-bad writer %d (%s %s format %d): %s\n",
-				w.ID,
-				w.Tool,
-				w.Model,
-				w.Format,
-				quirks[0].BugID,
-			)
-			if err != nil {
-				return fmt.Errorf("write known-bad writer warning: %w", err)
-			}
+		if err := warnWriterQuirks(stderr, w, counts[w.ID], quirks); err != nil {
+			return err
 		}
 	}
 
 	return nil
+}
+
+// warnWriterQuirks prints one warning line per quirk affecting w.
+func warnWriterQuirks(stderr io.Writer, w store.WriterInfo, fileCount int, quirks []cryptomodel.Quirk) error {
+
+	id := writerIdentityOf(w)
+	for _, q := range quirks {
+		if !q.Matches(id) {
+			continue
+		}
+
+		_, err := fmt.Fprintf(
+			stderr,
+			"found %d files written by format %d, affected by bug %s; run neutron repair --bug %s\n",
+			fileCount,
+			w.Format,
+			q.BugID,
+			q.BugID,
+		)
+		if err != nil {
+			return fmt.Errorf("write known-bad writer warning: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// countFilesByWriter counts synced file records in st keyed by WriterID.
+func countFilesByWriter(st *store.Store) (map[uint32]int, error) {
+
+	counts := make(map[uint32]int)
+	for entry, err := range st.All() {
+		if err != nil {
+			return nil, fmt.Errorf("scan manifest for known-bad writers: %w", err)
+		}
+
+		if entry.Record.Kind == store.KindFile && entry.Record.Status == store.StatusSynced {
+			counts[entry.Record.WriterID]++
+		}
+	}
+
+	return counts, nil
 }
 
 // isSameOrInside reports whether candidate equals root or is nested inside

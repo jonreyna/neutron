@@ -34,6 +34,9 @@ type syncOptions struct {
 	concurrencyBlocks int
 	// maxBufferBytes caps prepared and streaming bytes in flight.
 	maxBufferBytes int64
+	// verifySample verifies this percentage (0..100) of files uploaded in
+	// this sync run.
+	verifySample float64
 	// dryRun walks and reports without writing remotely or mutating store.
 	dryRun bool
 	// skipReportPath optionally writes skipped/failed items as JSONL.

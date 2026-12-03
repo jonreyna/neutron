@@ -21,6 +21,9 @@ type Config struct {
 	// PageSize sets the block page size requested from GetRevision. Defaults
 	// to [DefaultPageSize].
 	PageSize int
+	// RequireCompressedXAttr rejects uncompressed XAttr messages unless the
+	// caller opens with [cryptomodel.QuirkUncompressedXAttr].
+	RequireCompressedXAttr bool
 	// Logger records past-tense diagnostic events. Defaults to discarding.
 	Logger *slog.Logger
 }

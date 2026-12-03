@@ -55,7 +55,7 @@ func dispatchCommand(ctx context.Context, name string, args []string, proc *proc
 		return runManifest(args, proc)
 	case "debug":
 		return runDebug(ctx, args, proc.stdout, proc.stderr)
-	case "watch", "status", "verify", "repair":
+	case "watch", "status":
 		return fmt.Errorf("%s: %w", name, errNotImplemented)
 	default:
 		return usageFailure(proc.stderr, fmt.Errorf("%w %q", errUnknownCommand, name))
@@ -74,6 +74,10 @@ func dispatchDriveCommand(ctx context.Context, name string, args []string, proc 
 		return true, runSync(ctx, args, proc)
 	case "restore":
 		return true, runRestore(ctx, args, proc)
+	case "verify":
+		return true, runVerify(ctx, args, proc)
+	case "repair":
+		return true, runRepair(ctx, args, proc)
 	default:
 		return false, nil
 	}

@@ -18,4 +18,6 @@ type Observer struct {
 	// OnDeleted is called for every tracked store record absent locally and
 	// not newly excluded.
 	OnDeleted func(relDir, name string, rec store.Record)
+	// OnUploaded is called after each new file upload or revision commits.
+	OnUploaded func(relPath, nodeID, sha1Hex string)
 }

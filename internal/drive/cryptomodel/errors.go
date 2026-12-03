@@ -28,3 +28,7 @@ var ErrTrialDecryptFailed = errors.New("trial decrypt failed")
 // ErrMalformedXAttr reports an XAttr payload that could not be parsed as
 // valid JSON or carries invalid field types.
 var ErrMalformedXAttr = errors.New("malformed xattr")
+
+// ErrUncompressedXAttr reports an XAttr payload that lacked OpenPGP
+// compression when compressed XAttr was required.
+var ErrUncompressedXAttr = errors.New("uncompressed xattr")

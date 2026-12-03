@@ -50,6 +50,7 @@ func parseRestoreFlags(args []string, stderr io.Writer) (restoreOptions, error) 
 	fs.StringVar(&opts.from, "from", "", "remote Proton Drive path under /my-files")
 	fs.StringVar(&opts.to, "to", "", "local destination directory")
 	fs.BoolVar(&opts.overwrite, "overwrite", false, "overwrite existing local files whose content differs")
+	fs.BoolVar(&opts.state, "state", false, "restore the profile manifest state snapshot from Drive")
 	fs.StringVar(&opts.apiURL, "api-url", "", "Proton API base URL override for testing")
 
 	if err := fs.Parse(args); err != nil {
@@ -67,8 +68,16 @@ func parseRestoreFlags(args []string, stderr io.Writer) (restoreOptions, error) 
 	return opts, nil
 }
 
-// validateRestoreOptions checks --from and --to paths.
+// validateRestoreOptions checks --from and --to paths or --state exclusivity.
 func validateRestoreOptions(opts *restoreOptions) error {
+
+	if opts.state {
+		if strings.TrimSpace(opts.from) != "" || strings.TrimSpace(opts.to) != "" {
+			return fmt.Errorf("%w: --state cannot be combined with --from or --to", errInvalidRestoreFlag)
+		}
+
+		return nil
+	}
 
 	cleanedFrom := path.Clean(strings.TrimSpace(opts.from))
 	if cleanedFrom != "/my-files" && !strings.HasPrefix(cleanedFrom, "/my-files/") {
@@ -95,8 +104,13 @@ func validateRestoreOptions(opts *restoreOptions) error {
 	return nil
 }
 
-// executeRestore opens the Drive clients and runs the recursive restore.
+// executeRestore opens the Drive clients and runs either state snapshot
+// restoration or recursive file restoration.
 func executeRestore(ctx context.Context, prof profile.Profile, opts *restoreOptions, proc *process) error {
+
+	if opts.state {
+		return executeRestoreState(ctx, prof, opts, proc)
+	}
 
 	nodesStore, downloader, err := openRestoreClients(ctx, prof, opts.apiURL, proc.transport)
 	if err != nil {
@@ -119,6 +133,42 @@ func executeRestore(ctx context.Context, prof profile.Profile, opts *restoreOpti
 	}
 
 	return writeRestoreSummary(proc.stdout, &r.summary)
+}
+
+// executeRestoreState acquires the profile lock, restores the remote state
+// snapshot into prof.StateDir, and verifies the resulting store.
+func executeRestoreState(
+	ctx context.Context,
+	prof profile.Profile,
+	opts *restoreOptions,
+	proc *process,
+) error {
+
+	lock, err := prof.Lock()
+	if err != nil {
+		return fmt.Errorf("acquire profile lock: %w", err)
+	}
+
+	nodesStore, downloader, openErr := openRestoreClients(ctx, prof, opts.apiURL, proc.transport)
+	if openErr != nil {
+		return errors.Join(openErr, lock.Release())
+	}
+
+	runErr := restoreStateSnapshot(ctx, prof, nodesStore, downloader)
+	relErr := lock.Release()
+	if runErr != nil {
+		return errors.Join(runErr, relErr)
+	}
+
+	if relErr != nil {
+		return fmt.Errorf("release profile lock: %w", relErr)
+	}
+
+	if _, err := fmt.Fprintf(proc.stdout, "restored state snapshot for profile %s\n", prof.Name); err != nil {
+		return fmt.Errorf("write restore state output: %w", err)
+	}
+
+	return nil
 }
 
 // openRestoreClients unlocks the profile session and constructs nodes.Store

@@ -59,6 +59,8 @@ type Server struct {
 	// rootShare holds optional encrypted root ShareInfo populated by
 	// ConfigureAccount.
 	rootShare *api.ShareInfo
+	// xattrValidator optionally runs additional XAttr checks in strict mode.
+	xattrValidator func(linkID, xattr string) error
 }
 
 const (
@@ -316,6 +318,15 @@ func (s *Server) CorruptBlock(linkID, revID string, blockIndex int) bool {
 	blk.ciphertext[0] ^= 0xff
 
 	return true
+}
+
+// SetXAttrValidator installs an optional extra XAttr validator checked in
+// strict mode on revision commits. Passing nil clears it.
+func (s *Server) SetXAttrValidator(fn func(linkID, xattr string) error) {
+
+	s.mu.Lock()
+	s.xattrValidator = fn
+	s.mu.Unlock()
 }
 
 // ServeHTTP records the request, applies any matching [Fault], and routes

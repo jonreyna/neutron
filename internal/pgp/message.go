@@ -17,6 +17,10 @@ type Message struct {
 	SessionKey *SessionKey
 	// Signatures are the inline signatures.
 	Signatures []*packet.Signature
+	// Compression records the outer Compressed Data packet algorithm, or
+	// [packet.CompressionUncompressed] when the decrypted payload was not
+	// wrapped in a Compressed Data packet.
+	Compression packet.CompressionAlgorithm
 	// Verification is nil if one of the signatures verified with a key
 	// in [Decryption.Verifiers]. Otherwise it says why not:
 	// [ErrUnsigned], [ErrKeyNotFound], [ErrBadSignature] or
