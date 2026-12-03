@@ -396,6 +396,98 @@ func TestCancelLeavesNoDraftsAndNoLeakedGoroutines(t *testing.T) {
 	}
 }
 
+// TestSyncDirtyFileComparesRemoteWithLastUpload verifies a dirty file edited
+// locally is revised when its remote content is still what was last
+// uploaded (only a rename or move touched it), and is a conflict when the
+// remote content changed too.
+func TestSyncDirtyFileComparesRemoteWithLastUpload(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		// remoteEdit uploads a new remote revision before the sync.
+		remoteEdit bool
+		// wantRevised and wantConflicts are the second sync's counts.
+		wantRevised, wantConflicts int64
+	}{
+		{name: "only metadata changed remotely", remoteEdit: false, wantRevised: 1, wantConflicts: 0},
+		{name: "content changed remotely", remoteEdit: true, wantRevised: 0, wantConflicts: 1},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx := newDriveFixture(t, nil)
+			aPath := fx.writeFile(t, "a.txt", []byte("version one"))
+
+			runSync := func() pipeline.Summary {
+
+				t.Helper()
+
+				r, err := pipeline.New(&pipeline.Config{
+					Source:         fx.sourceDir,
+					Dest:           "/my-files/dirty",
+					Scanner:        fx.newScanner(t),
+					Store:          fx.manifest,
+					Backend:        fx.backend,
+					FolderWorkers:  1,
+					FileWorkers:    1,
+					OnChange:       pipeline.ChangeRevision,
+					OnConflict:     pipeline.ConflictSkip,
+					RetryBaseDelay: time.Millisecond,
+				})
+				if err != nil {
+					t.Fatalf("pipeline.New: %v", err)
+				}
+
+				sum, err := r.Run(t.Context())
+				if err != nil {
+					t.Fatalf("Runner.Run: %v", err)
+				}
+
+				return sum
+			}
+
+			if s1 := runSync(); s1.FilesUploaded != 1 {
+				t.Fatalf("first sync summary = %+v, want 1 uploaded", s1)
+			}
+
+			rec, err := fx.manifest.Get("", "a.txt")
+			if err != nil {
+				t.Fatalf("store.Get(a.txt): %v", err)
+			}
+
+			if tc.remoteEdit {
+				otherPath := filepath.Join(t.TempDir(), "other.txt")
+				if err = os.WriteFile(otherPath, []byte("edited remotely"), 0o600); err != nil {
+					t.Fatalf("write other.txt: %v", err)
+				}
+
+				if _, err = fx.backend.UploadRevision(t.Context(), rec.NodeID, otherPath, time.Now()); err != nil {
+					t.Fatalf("remote UploadRevision: %v", err)
+				}
+			}
+
+			if err = fx.manifest.AddDirty(rec.NodeID); err != nil {
+				t.Fatalf("AddDirty: %v", err)
+			}
+
+			if err = os.WriteFile(aPath, []byte("version two, edited locally"), 0o600); err != nil {
+				t.Fatalf("WriteFile(a.txt v2): %v", err)
+			}
+
+			s2 := runSync()
+			if s2.FilesRevised != tc.wantRevised || s2.FilesSkippedConflict != tc.wantConflicts {
+				t.Fatalf("second sync summary = %+v, want %d revised, %d conflicts",
+					s2, tc.wantRevised, tc.wantConflicts)
+			}
+		})
+	}
+}
+
 // TestSyncRules1Through4AndDryRun exercises unchanged skips (rule 1),
 // mtime-only vs content changes (rule 2), conflict adoption & skip/revision
 // (rule 3), dirty-node recovery (rule 4), and dry-run mode.
