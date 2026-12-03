@@ -17,3 +17,7 @@ var ErrNoSession = errors.New("no session")
 // ErrSessionNotPrivate reports a session file that group or others can
 // read.
 var ErrSessionNotPrivate = errors.New("session not private")
+
+// ErrLocked reports that another neutron process already holds the exclusive
+// lock for this profile.
+var ErrLocked = errors.New("locked")

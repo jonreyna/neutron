@@ -37,9 +37,13 @@ func run(ctx context.Context, args []string, proc *process) error {
 		return runLogin(ctx, args[1:], proc)
 	case "probe":
 		return runProbe(ctx, args[1:], proc)
+	case "sync":
+		return runSync(ctx, args[1:], proc)
+	case "manifest":
+		return runManifest(args[1:], proc)
 	case "debug":
 		return runDebug(ctx, args[1:], proc.stdout, proc.stderr)
-	case "sync", "watch", "status", "restore", "verify", "repair", "manifest":
+	case "watch", "status", "restore", "verify", "repair":
 		return fmt.Errorf("%s: %w", name, errNotImplemented)
 	default:
 		return usageFailure(proc.stderr, fmt.Errorf("%w %q", errUnknownCommand, name))
