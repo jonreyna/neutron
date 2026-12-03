@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 )
@@ -23,7 +24,8 @@ var errUnexpectedArgument = errors.New("unexpected argument")
 // run executes the command line in args, which excludes the program name.
 // Command output goes to proc.stdout and diagnostics to proc.stderr;
 // canceling ctx stops the command. The returned error maps to the exit
-// code with [exitCodeOf].
+// code with [exitCodeOf]. A command's -h has already printed its flags, so
+// it returns nil.
 func run(ctx context.Context, args []string, proc *process) error {
 
 	if len(args) == 0 {
@@ -37,7 +39,12 @@ func run(ctx context.Context, args []string, proc *process) error {
 		return writeUsage(proc.stdout)
 	}
 
-	return dispatchCommand(ctx, name, rest, proc)
+	err := dispatchCommand(ctx, name, rest, proc)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+
+	return err
 }
 
 // dispatchCommand routes a non-help command name to its handler.

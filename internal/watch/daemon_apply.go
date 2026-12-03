@@ -9,7 +9,9 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/jonreyna/neutron/internal/drive/api"
@@ -131,9 +133,11 @@ func (d *Daemon) recordPolledEvents(meta *store.Meta, res *events.PollResult) er
 
 // applyPairedMove executes an in-place Drive move/rename with zero block
 // uploads and re-keys the manifest store (including entire subtrees).
+// Pending changes at or below the old path move with it, and afterward the
+// new path is checked again for changes that were being applied when the
+// rename happened.
 func (d *Daemon) applyPairedMove(ctx context.Context, mv pairedMove, now time.Time) error {
 
-	delete(d.pending, mv.oldRel)
 	delete(d.pending, mv.newRel)
 
 	if mv.isDir {
@@ -143,8 +147,11 @@ func (d *Daemon) applyPairedMove(ctx context.Context, mv pairedMove, now time.Ti
 	oldP := splitRelPath(mv.oldRel)
 	newP := splitRelPath(mv.newRel)
 	if !isValidWatchName(newP.name) {
+		delete(d.pending, mv.oldRel)
 		return nil
 	}
+
+	d.carryPendingChanges(mv.oldRel, mv.newRel)
 
 	rec, tracked := d.lookupSyncedRecord(oldP.dir, oldP.name)
 	if !tracked {
@@ -164,16 +171,70 @@ func (d *Daemon) applyPairedMove(ctx context.Context, mv pairedMove, now time.Ti
 
 		d.logger.WarnContext(
 			ctx,
-			"failed remote move; falling back to sync",
+			"failed remote move; falling back to upload and delete",
 			slog.String(logKeyPath, mv.newRel),
 			slog.String(logKeyError, err.Error()),
 		)
-		d.queueChange(mv.newRel, mv.isDir, false, now)
+		d.queueUntrackedMoveTarget(ctx, mv, now)
+		d.queueChange(mv.oldRel, mv.isDir, true, now)
 
 		return nil
 	}
 
-	return d.finishMovedSubtree(ctx, oldP, newP)
+	if err := d.finishMovedSubtree(ctx, oldP, newP); err != nil {
+		return err
+	}
+
+	d.queueMovedRescan(mv, now)
+
+	return nil
+}
+
+// carryPendingChanges re-keys pending changes at oldRel or below it to the
+// same place under newRel, so an edit, create or delete still waiting for
+// its quiet period when its file or an ancestor folder was renamed is
+// applied at the new path.
+func (d *Daemon) carryPendingChanges(oldRel, newRel string) {
+
+	oldPrefix := oldRel + "/"
+
+	var carried []*pendingChange
+	for rel, ch := range d.pending {
+		dst := newRel
+		if rel != oldRel {
+			rest, ok := strings.CutPrefix(rel, oldPrefix)
+			if !ok {
+				continue
+			}
+
+			dst = path.Join(newRel, rest)
+		}
+
+		delete(d.pending, rel)
+		ch.relPath = dst
+		carried = append(carried, ch)
+	}
+
+	for _, ch := range carried {
+		d.pending[ch.relPath] = ch
+	}
+}
+
+// queueMovedRescan queues a check of the moved file, or of every file and
+// folder in the moved folder, at its new path. A change that was already
+// being applied when the rename happened found nothing at the old path and
+// was dropped; the check uploads anything whose manifest record no longer
+// matches the local file.
+func (d *Daemon) queueMovedRescan(mv pairedMove, now time.Time) {
+
+	if !mv.isDir {
+		d.queueRescan(mv.newRel, false, now)
+		return
+	}
+
+	d.walkSubtree(mv.newRel, func(relPath string, isDir bool) {
+		d.queueRescan(relPath, isDir, now)
+	})
 }
 
 // finishMovedSubtree re-keys the moved entry/subtree in the manifest store
@@ -342,7 +403,13 @@ func (d *Daemon) uploadOrReviseFile(
 
 	parts := splitRelPath(ch.relPath)
 	rec := d.lookupRecordPtr(parts.dir, parts.name)
-	if d.isUnchangedSyncedFile(rec, info) {
+
+	unchanged := d.isUnchangedSyncedFile(rec, info)
+	if ch.rescan {
+		unchanged = recordMatchesFile(rec, info)
+	}
+
+	if unchanged {
 		return nil
 	}
 
@@ -391,16 +458,20 @@ func (d *Daemon) handleWatchUploadErr(ctx context.Context, relPath string, upErr
 
 // isUnchangedSyncedFile reports whether rec already matches info cleanly.
 func (d *Daemon) isUnchangedSyncedFile(rec *store.Record, info os.FileInfo) bool {
+	return recordMatchesFile(rec, info) && !d.cfg.Store.IsDirty(rec.NodeID)
+}
+
+// recordMatchesFile reports whether rec is a synced file record with info's
+// size and modification time.
+func recordMatchesFile(rec *store.Record, info os.FileInfo) bool {
 
 	if rec == nil || rec.Kind != store.KindFile || rec.Status != store.StatusSynced {
 		return false
 	}
 
-	if rec.Size != info.Size() || rec.MtimeSec != info.ModTime().Unix() {
-		return false
-	}
+	mtime := info.ModTime()
 
-	return int(rec.MtimeNsec) == info.ModTime().Nanosecond() && !d.cfg.Store.IsDirty(rec.NodeID)
+	return rec.Size == info.Size() && rec.MtimeSec == mtime.Unix() && int(rec.MtimeNsec) == mtime.Nanosecond()
 }
 
 // sendWatchFile sends either a new file upload or a revision for a tracked

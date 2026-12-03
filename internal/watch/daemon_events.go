@@ -167,6 +167,20 @@ func (d *Daemon) handleModifyCreateDelete(
 // written before the watch existed are never missed.
 func (d *Daemon) watchAndScanNewDir(ctx context.Context, relDir string, now time.Time) {
 
+	d.walkSubtree(relDir, func(relPath string, isDir bool) {
+		d.queueChange(relPath, isDir, false, now)
+		if isDir {
+			d.tree.addOne(ctx, relPath)
+		}
+	})
+
+	d.syncStatusFromState(ctx, StateRunning)
+}
+
+// walkSubtree calls visit for relDir and for every folder and file below it
+// that the exclude rules keep, visiting each folder before reading it.
+func (d *Daemon) walkSubtree(relDir string, visit func(relPath string, isDir bool)) {
+
 	scanner, err := walk.New(d.cfg.Source, &walk.Config{Excludes: d.matcher})
 	if err != nil {
 		return
@@ -177,8 +191,7 @@ func (d *Daemon) watchAndScanNewDir(ctx context.Context, relDir string, now time
 		cur := queue[0]
 		queue = queue[1:]
 
-		d.queueChange(cur, true, false, now)
-		d.tree.addOne(ctx, cur)
+		visit(cur, true)
 
 		res, scanErr := scanner.ScanDir(cur)
 		if scanErr != nil {
@@ -190,11 +203,9 @@ func (d *Daemon) watchAndScanNewDir(ctx context.Context, relDir string, now time
 		}
 
 		for i := range res.Files {
-			d.queueChange(res.Files[i].RelPath, false, false, now)
+			visit(res.Files[i].RelPath, false)
 		}
 	}
-
-	d.syncStatusFromState(ctx, StateRunning)
 }
 
 // queueChange inserts or updates a coalesced pending entry for relPath.
@@ -204,6 +215,7 @@ func (d *Daemon) queueChange(relPath string, isDir, isDelete bool, now time.Time
 		cur.lastSeen = now
 		cur.isDelete = isDelete
 		cur.isDir = isDir
+		cur.rescan = false
 		return
 	}
 
@@ -213,6 +225,23 @@ func (d *Daemon) queueChange(relPath string, isDir, isDelete bool, now time.Time
 		lastSeen:  now,
 		isDelete:  isDelete,
 		isDir:     isDir,
+	}
+}
+
+// queueRescan queues a check of relPath against its manifest record unless
+// a change for relPath is already pending.
+func (d *Daemon) queueRescan(relPath string, isDir bool, now time.Time) {
+
+	if _, exists := d.pending[relPath]; exists {
+		return
+	}
+
+	d.pending[relPath] = &pendingChange{
+		relPath:   relPath,
+		firstSeen: now,
+		lastSeen:  now,
+		isDir:     isDir,
+		rescan:    true,
 	}
 }
 

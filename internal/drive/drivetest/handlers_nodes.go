@@ -362,6 +362,10 @@ func (s *Server) handleRenameLink(w http.ResponseWriter, r *http.Request, linkID
 }
 
 // handleMoveLink serves PUT /drive/v2/volumes/{vol}/links/{id}/move.
+//
+// Like Proton, it takes NodePassphraseSignature and SignatureEmail if and
+// only if the node has no key author yet (an anonymous upload), and answers
+// 422 Code=2000 otherwise.
 func (s *Server) handleMoveLink(w http.ResponseWriter, r *http.Request, linkID string) {
 
 	var req api.MoveLinkRequest
@@ -388,8 +392,8 @@ func (s *Server) handleMoveLink(w http.ResponseWriter, r *http.Request, linkID s
 		return
 	}
 
-	if req.OriginalHash != "" && node.link.NameHash != req.OriginalHash {
-		writeError(w, http.StatusUnprocessableEntity, api.CodeInvalidRequirements, "original hash mismatch", nil)
+	if msg := moveRequirementsViolation(node, &req); msg != "" {
+		writeError(w, http.StatusUnprocessableEntity, api.CodeInvalidRequirements, msg, nil)
 		return
 	}
 
@@ -552,6 +556,24 @@ func validateMovePayload(req *api.MoveLinkRequest) error {
 	}
 
 	return nil
+}
+
+// moveRequirementsViolation returns the Code 2000 message for a move that
+// Proton would refuse, or "" when req is acceptable for node: the original
+// hash must match when given, and the node passphrase signature fields must
+// be present exactly when node has no key author yet.
+func moveRequirementsViolation(node *nodeRecord, req *api.MoveLinkRequest) string {
+
+	if req.OriginalHash != "" && node.link.NameHash != req.OriginalHash {
+		return "original hash mismatch"
+	}
+
+	resigned := req.NodePassphraseSignature != "" || req.SignatureEmail != ""
+	if resigned != (node.link.SignatureEmail == "") {
+		return errMsgOutdatedApp
+	}
+
+	return ""
 }
 
 // applyMoveFields updates node's link fields from req.
