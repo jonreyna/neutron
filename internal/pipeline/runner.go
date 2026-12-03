@@ -214,6 +214,11 @@ func (r *Runner) newRunState(rootNodeID string, cancel context.CancelFunc) *runS
 	prepCap := max(r.fileWorkers*prepQueueMultiplier, minPrepQueue)
 	sendCap := max(r.fileWorkers*sendQueueMultiplier, minSendQueue)
 
+	var ownTouched map[string]struct{}
+	if _, hasEvents := r.backend.(EventBackendInterface); hasEvents {
+		ownTouched = make(map[string]struct{})
+	}
+
 	return &runState{
 		dirs:       newDirQueue(&dirTask{relDir: "", knownNodeID: rootNodeID}),
 		prepCh:     make(chan fileTask, prepCap),
@@ -221,7 +226,7 @@ func (r *Runner) newRunState(rootNodeID string, cancel context.CancelFunc) *runS
 		budget:     syncx.NewWeighted(r.maxBufferBytes),
 		cancel:     cancel,
 		writerIDs:  make(map[cryptomodel.WriterIdentity]uint32),
-		ownTouched: make(map[string]struct{}),
+		ownTouched: ownTouched,
 	}
 }
 

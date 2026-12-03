@@ -107,6 +107,11 @@ type runState struct {
 	peakBufferBytes atomic.Int64
 }
 
+// maxOwnTouched caps the in-memory set of node IDs written during one run so
+// multi-million-file syncs stay strictly bounded in heap memory. Beyond the
+// cap, concurrent post-run events fall back conservatively to dirty checks.
+const maxOwnTouched = 50_000
+
 // tripFatal records the first fatal error (quota or CAPTCHA), closes the
 // directory queue, and cancels the run context immediately.
 func (st *runState) tripFatal(err error) {
@@ -187,15 +192,18 @@ func (st *runState) takeDeleteCandidates() []store.Entry {
 	return out
 }
 
-// markOwnTouched records nodeID as written by this run.
+// markOwnTouched records nodeID as written by this run up to maxOwnTouched.
 func (st *runState) markOwnTouched(nodeID string) {
 
-	if nodeID == "" {
+	if nodeID == "" || st.ownTouched == nil {
 		return
 	}
 
 	st.ownMu.Lock()
-	st.ownTouched[nodeID] = struct{}{}
+	if len(st.ownTouched) < maxOwnTouched {
+		st.ownTouched[nodeID] = struct{}{}
+	}
+
 	st.ownMu.Unlock()
 }
 
