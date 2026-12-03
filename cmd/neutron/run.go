@@ -7,6 +7,9 @@ import (
 	"io"
 )
 
+// parentDirSegment is the POSIX parent directory path segment.
+const parentDirSegment = ".."
+
 // errNoCommand reports a command line without a command.
 var errNoCommand = errors.New("no command")
 
@@ -30,23 +33,49 @@ func run(ctx context.Context, args []string, proc *process) error {
 		return usageFailure(proc.stderr, errNoCommand)
 	}
 
-	switch name := args[0]; name {
-	case "help", "-h", "-help", "--help":
+	name := args[0]
+	rest := args[1:]
+
+	if name == "help" || name == "-h" || name == "-help" || name == "--help" {
 		return writeUsage(proc.stdout)
-	case "login":
-		return runLogin(ctx, args[1:], proc)
-	case "probe":
-		return runProbe(ctx, args[1:], proc)
-	case "sync":
-		return runSync(ctx, args[1:], proc)
+	}
+
+	return dispatchCommand(ctx, name, rest, proc)
+}
+
+// dispatchCommand routes a non-help command name to its handler.
+func dispatchCommand(ctx context.Context, name string, args []string, proc *process) error {
+
+	if handled, err := dispatchDriveCommand(ctx, name, args, proc); handled {
+		return err
+	}
+
+	switch name {
 	case "manifest":
-		return runManifest(args[1:], proc)
+		return runManifest(args, proc)
 	case "debug":
-		return runDebug(ctx, args[1:], proc.stdout, proc.stderr)
-	case "watch", "status", "restore", "verify", "repair":
+		return runDebug(ctx, args, proc.stdout, proc.stderr)
+	case "watch", "status", "verify", "repair":
 		return fmt.Errorf("%s: %w", name, errNotImplemented)
 	default:
 		return usageFailure(proc.stderr, fmt.Errorf("%w %q", errUnknownCommand, name))
+	}
+}
+
+// dispatchDriveCommand handles network-backed Drive commands.
+func dispatchDriveCommand(ctx context.Context, name string, args []string, proc *process) (bool, error) {
+
+	switch name {
+	case "login":
+		return true, runLogin(ctx, args, proc)
+	case "probe":
+		return true, runProbe(ctx, args, proc)
+	case "sync":
+		return true, runSync(ctx, args, proc)
+	case "restore":
+		return true, runRestore(ctx, args, proc)
+	default:
+		return false, nil
 	}
 }
 

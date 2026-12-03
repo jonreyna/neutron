@@ -629,5 +629,7 @@ func isSameOrInside(candidate, root string) bool {
 		return false
 	}
 
-	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
+	parentPrefix := parentDirSegment + string(filepath.Separator)
+
+	return rel == "." || (rel != parentDirSegment && !strings.HasPrefix(rel, parentPrefix))
 }

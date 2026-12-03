@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"net/http"
 	"os"
 )
 
@@ -19,4 +20,6 @@ type process struct {
 	// getenv looks up an environment variable, returning "" when it's
 	// unset.
 	getenv func(key string) string
+	// transport optionally overrides the HTTP RoundTripper for offline tests.
+	transport http.RoundTripper
 }
