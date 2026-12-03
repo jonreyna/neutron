@@ -13,6 +13,10 @@ type restoreOptions struct {
 	// state downloads the remote manifest state snapshot into the profile's
 	// state directory instead of restoring user files.
 	state bool
+	// concurrencyFolders caps how many remote folders are listed at once.
+	concurrencyFolders int
+	// concurrencyFiles caps how many files are downloaded at once.
+	concurrencyFiles int
 	// apiURL overrides Proton's API base URL for offline tests.
 	apiURL string
 }

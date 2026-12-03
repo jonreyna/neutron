@@ -196,11 +196,14 @@ func assertResumeSkipsComplete(ctx context.Context, t *testing.T, fx *syncCLIFix
 		transport: tr,
 	}
 
+	// One file worker keeps the download order fixed, so canceling on the
+	// second block always interrupts c-big.bin and nothing else.
 	err := run(runCtx, []string{
 		"restore",
 		"--profile", fx.prof.Name,
 		"--from", "/my-files/restore-src",
 		"--to", outDir,
+		"--concurrency-files", "1",
 		"--api-url", fx.srv.URL(),
 	}, proc)
 	if err == nil {
@@ -247,6 +250,174 @@ func assertResumeSkipsComplete(ctx context.Context, t *testing.T, fx *syncCLIFix
 	gotBig, err := os.ReadFile(bigPath)
 	if err != nil || !bytes.Equal(gotBig, bigData) {
 		t.Fatalf("resumed c-big.bin mismatch: len=%d err=%v", len(gotBig), err)
+	}
+}
+
+// TestRestoreTreeMatchesSourceAtAnyConcurrency verifies a restore of a
+// tree several folders wide and deep gives the same files, contents and
+// file and folder mtimes whether it runs one download at a time or many.
+func TestRestoreTreeMatchesSourceAtAnyConcurrency(t *testing.T) {
+
+	t.Parallel()
+
+	fx := newSyncCLIFixture(t)
+	ctx := t.Context()
+
+	base := time.Date(2024, time.February, 1, 9, 0, 0, 0, time.UTC)
+	want := map[string]time.Time{}
+
+	const (
+		topFolders  = 3
+		subFolders  = 2
+		filesPerDir = 3
+	)
+
+	for top := range topFolders {
+		for sub := range subFolders {
+			for f := range filesPerDir {
+				rel := fmt.Sprintf("t%d/s%d/f%d.txt", top, sub, f)
+				mtime := base.Add(time.Duration(len(want)) * time.Hour)
+				writeDatedFile(t, fx.sourceDir, rel, []byte("content of "+rel), mtime)
+				want[rel] = mtime
+			}
+		}
+
+		rel := fmt.Sprintf("t%d/top.txt", top)
+		mtime := base.Add(time.Duration(len(want)) * time.Hour)
+		writeDatedFile(t, fx.sourceDir, rel, []byte("content of "+rel), mtime)
+		want[rel] = mtime
+	}
+
+	dirTimes := map[string]time.Time{}
+	for top := range topFolders {
+		for sub := range subFolders {
+			dirTimes[fmt.Sprintf("t%d/s%d", top, sub)] = base.Add(-time.Duration(top*subFolders+sub+1) * 24 * time.Hour)
+		}
+
+		dirTimes[fmt.Sprintf("t%d", top)] = base.Add(-time.Duration(100+top) * 24 * time.Hour)
+	}
+
+	for rel, mtime := range dirTimes {
+		if err := os.Chtimes(filepath.Join(fx.sourceDir, filepath.FromSlash(rel)), mtime, mtime); err != nil {
+			t.Fatalf("Chtimes %s: %v", rel, err)
+		}
+	}
+
+	_, code, err := fx.run(ctx, "sync", "--profile", fx.prof.Name, "--source", fx.sourceDir,
+		"--dest", "/my-files/restore-wide", "--api-url", fx.srv.URL())
+	if err != nil || code != 0 {
+		t.Fatalf("sync failed: code=%d err=%v", code, err)
+	}
+
+	tests := []struct {
+		name  string
+		flags []string
+	}{
+		{name: "one at a time", flags: []string{"--concurrency-folders", "1", "--concurrency-files", "1"}},
+		{name: "defaults"},
+		{name: "more workers than items", flags: []string{"--concurrency-folders", "64", "--concurrency-files", "64"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			outDir := filepath.Join(t.TempDir(), "restored")
+			args := append([]string{"restore", "--profile", fx.prof.Name, "--from", "/my-files/restore-wide",
+				"--to", outDir, "--api-url", fx.srv.URL()}, tc.flags...)
+
+			stdout, code, err := fx.run(ctx, args...)
+			if err != nil || code != 0 {
+				t.Fatalf("restore failed: code=%d err=%v", code, err)
+			}
+
+			wantLine := fmt.Sprintf("created %d folders, restored %d files", len(dirTimes)+1, len(want))
+			if !strings.Contains(stdout, wantLine) {
+				t.Fatalf("restore stdout = %q, want %q", stdout, wantLine)
+			}
+
+			for rel, mtime := range want {
+				assertRestoredFile(t, filepath.Join(outDir, filepath.FromSlash(rel)), []byte("content of "+rel), mtime)
+			}
+
+			for rel, mtime := range dirTimes {
+				info, err := os.Stat(filepath.Join(outDir, filepath.FromSlash(rel)))
+				if err != nil {
+					t.Fatalf("Stat %s: %v", rel, err)
+				}
+
+				if !info.ModTime().UTC().Equal(mtime) {
+					t.Errorf("folder %s mtime = %v, want %v", rel, info.ModTime().UTC(), mtime)
+				}
+			}
+		})
+	}
+}
+
+// TestRestoreDownloadsFilesConcurrently verifies --concurrency-files bounds
+// how many block downloads a restore runs at once: one worker never
+// overlaps two, and four workers do.
+func TestRestoreDownloadsFilesConcurrently(t *testing.T) {
+
+	t.Parallel()
+
+	fx := newSyncCLIFixture(t)
+	ctx := t.Context()
+
+	const fileCount = 8
+	for i := range fileCount {
+		rel := fmt.Sprintf("d%d/f%d.txt", i%2, i)
+		writeDatedFile(t, fx.sourceDir, rel, []byte("content of "+rel), time.Now())
+	}
+
+	_, code, err := fx.run(ctx, "sync", "--profile", fx.prof.Name, "--source", fx.sourceDir,
+		"--dest", "/my-files/restore-concurrent", "--api-url", fx.srv.URL())
+	if err != nil || code != 0 {
+		t.Fatalf("sync failed: code=%d err=%v", code, err)
+	}
+
+	tests := []struct {
+		name     string
+		workers  string
+		wantPeak func(int32) bool
+		want     string
+	}{
+		{name: "one worker", workers: "1", wantPeak: func(p int32) bool { return p == 1 }, want: "exactly 1"},
+		{name: "four workers", workers: "4", wantPeak: func(p int32) bool { return p >= 2 && p <= 4 }, want: "2 to 4"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			tr := &storageGetPeak{base: http.DefaultTransport, hold: 50 * time.Millisecond}
+
+			var stdout, stderr bytes.Buffer
+			proc := &process{
+				stdout:    &stdout,
+				stderr:    &stderr,
+				getenv:    func(k string) string { return fx.env[k] },
+				transport: tr,
+			}
+
+			err := run(ctx, []string{
+				"restore",
+				"--profile", fx.prof.Name,
+				"--from", "/my-files/restore-concurrent",
+				"--to", filepath.Join(t.TempDir(), "restored"),
+				"--concurrency-files", tc.workers,
+				"--api-url", fx.srv.URL(),
+			}, proc)
+			if err != nil {
+				t.Fatalf("restore: %v (stderr %q)", err, stderr.String())
+			}
+
+			if got := tr.peak.Load(); !tc.wantPeak(got) {
+				t.Fatalf("peak concurrent block downloads = %d, want %s", got, tc.want)
+			}
+		})
 	}
 }
 
