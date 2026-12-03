@@ -327,6 +327,11 @@ func (s *Server) handleRenameLink(w http.ResponseWriter, r *http.Request, linkID
 		return
 	}
 
+	if err := s.validateRenameRequest(&req); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, api.CodeInvalidValue, err.Error(), nil)
+		return
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -361,6 +366,11 @@ func (s *Server) handleMoveLink(w http.ResponseWriter, r *http.Request, linkID s
 
 	var req api.MoveLinkRequest
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+
+	if err := s.validateMoveRequest(&req); err != nil {
+		writeError(w, http.StatusUnprocessableEntity, api.CodeInvalidValue, err.Error(), nil)
 		return
 	}
 
@@ -473,6 +483,75 @@ func (s *Server) resolveEventCursorLocked(cursor string) (int, bool) {
 	}
 
 	return 0, true
+}
+
+// validateRenamePayload checks strict-mode name and hash formatting for
+// RenameLink requests.
+func validateRenamePayload(req *api.RenameLinkRequest) error {
+
+	if err := validateArmoredPGPMessage("Name", req.Name); err != nil {
+		return err
+	}
+
+	return validateNameHash(req.Hash)
+}
+
+// hasConfiguredAccount reports whether ConfigureAccount populated real
+// OpenPGP key material on s.
+func (s *Server) hasConfiguredAccount() bool {
+
+	s.mu.Lock()
+	ok := s.rootShare != nil
+	s.mu.Unlock()
+
+	return ok
+}
+
+// validateRenameRequest runs strict rename payload validation when strict
+// mode and a configured account are active.
+func (s *Server) validateRenameRequest(req *api.RenameLinkRequest) error {
+
+	if !s.strict || !s.hasConfiguredAccount() {
+		return nil
+	}
+
+	return validateRenamePayload(req)
+}
+
+// validateMoveRequest runs strict move payload validation when strict mode
+// and a configured account are active.
+func (s *Server) validateMoveRequest(req *api.MoveLinkRequest) error {
+
+	if !s.strict || !s.hasConfiguredAccount() {
+		return nil
+	}
+
+	return validateMovePayload(req)
+}
+
+// validateMovePayload checks strict-mode name, hash, and passphrase
+// formatting for MoveLink requests.
+func validateMovePayload(req *api.MoveLinkRequest) error {
+
+	if err := validateArmoredPGPMessage("Name", req.Name); err != nil {
+		return err
+	}
+
+	if err := validateNameHash(req.Hash); err != nil {
+		return err
+	}
+
+	if err := validateArmoredPGPMessage("NodePassphrase", req.NodePassphrase); err != nil {
+		return err
+	}
+
+	if req.NodePassphraseSignature != "" {
+		if err := validateArmoredSignature(req.NodePassphraseSignature); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // applyMoveFields updates node's link fields from req.
