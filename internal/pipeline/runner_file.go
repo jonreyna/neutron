@@ -160,27 +160,65 @@ func (r *Runner) resolveActiveDirtyFile(
 		return preparedJob{}, false
 	}
 
-	if hasRemote && remoteSum == localSum {
+	if !r.dryRun {
+		r.clearDirtyBestEffort(ctx, nodeID)
+	}
+
+	return r.resolveDirtySums(ctx, st, task, localSum, remoteSum, hasRemote)
+}
+
+// resolveDirtySums decides a still-active dirty file from its SHA-1 sums:
+// unchanged when the remote matches local, an ordinary local change when the
+// remote still matches the last upload, and otherwise a conflict handled by
+// ConflictPolicy.
+func (r *Runner) resolveDirtySums(
+	ctx context.Context,
+	st *runState,
+	task *fileTask,
+	localSum [20]byte,
+	remoteSum [20]byte,
+	hasRemote bool,
+) (preparedJob, bool) {
+
+	switch {
+	case hasRemote && remoteSum == localSum:
 		if !r.dryRun {
-			r.clearDirtyBestEffort(ctx, nodeID)
 			r.updateSyncedStat(st, task, localSum)
 		}
 
 		st.filesUnchanged.Add(1)
 
 		return preparedJob{}, false
-	}
 
-	if !r.dryRun {
-		r.clearDirtyBestEffort(ctx, nodeID)
-	}
+	case hasRemote && task.record.HasSHA1 && remoteSum == task.record.SHA1:
+		return r.prepareLocalOnlyChange(ctx, st, task, localSum)
 
-	if r.onConflict == ConflictSkip {
-		r.recordConflictSkip(st, task, nodeID, "remote file changed")
+	case r.onConflict == ConflictSkip:
+		r.recordConflictSkip(st, task, task.record.NodeID, "remote file changed")
+		return preparedJob{}, false
+
+	default:
+		return r.buildRevisionJob(ctx, st, task, task.record.NodeID, localSum)
+	}
+}
+
+// prepareLocalOnlyChange handles a dirty file whose remote content is still
+// what was last uploaded: only its metadata changed remotely (a rename or
+// move, often this tool's own), so the local edit is an ordinary rule 2
+// change rather than a conflict.
+func (r *Runner) prepareLocalOnlyChange(
+	ctx context.Context,
+	st *runState,
+	task *fileTask,
+	localSum [20]byte,
+) (preparedJob, bool) {
+
+	if r.onChange == ChangeSkip {
+		st.filesSkippedChanged.Add(1)
 		return preparedJob{}, false
 	}
 
-	return r.buildRevisionJob(ctx, st, task, nodeID, localSum)
+	return r.buildRevisionJob(ctx, st, task, task.record.NodeID, localSum)
 }
 
 // prepareChangedFile implements rule 2 for a tracked file whose size or mtime
