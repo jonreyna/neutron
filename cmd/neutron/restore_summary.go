@@ -1,13 +1,16 @@
 package main
 
-// restoreSummary accumulates counters from one "neutron restore" run.
+import "sync/atomic"
+
+// restoreSummary accumulates counters from one "neutron restore" run. Its
+// counters are safe to update from concurrent workers.
 type restoreSummary struct {
 	// dirsCreated counts local directories created or verified.
-	dirsCreated int64
+	dirsCreated atomic.Int64
 	// filesRestored counts files downloaded, verified, and written.
-	filesRestored int64
+	filesRestored atomic.Int64
 	// filesSkipped counts already-complete local files skipped on resume.
-	filesSkipped int64
+	filesSkipped atomic.Int64
 	// bytesRestored counts plaintext bytes written for restored files.
-	bytesRestored int64
+	bytesRestored atomic.Int64
 }
