@@ -1,0 +1,16 @@
+[Unit]
+Description=neutron watch (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/neutron watch --profile %i
+Restart=on-failure
+RestartSec=30
+RestartPreventExitStatus=4 5 6
+TimeoutStopSec=15
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
