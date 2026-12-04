@@ -27,6 +27,8 @@ type eventRunnerSpec struct {
 	deleteMode deleteMode
 	// maxDelete overrides DefaultMaxDelete when non-zero.
 	maxDelete int
+	// dryRun makes the runner a dry run.
+	dryRun bool
 }
 
 // deleteMode selects whether buildEventRunner enables rule-5 deletes.
@@ -84,6 +86,7 @@ func buildEventRunner(t *testing.T, fx *driveFixture, spec eventRunnerSpec) *pip
 		FileWorkers:   2,
 		Delete:        spec.deleteMode == deleteEnabled,
 		MaxDelete:     spec.maxDelete,
+		DryRun:        spec.dryRun,
 	})
 	if err != nil {
 		t.Fatalf("pipeline.New: %v", err)
@@ -431,6 +434,70 @@ func TestMaxDeleteAbortsBeforeTrashingAnything(t *testing.T) {
 	assertNodeState(ctx, t, fx.nodesStore, recA.NodeID, api.LinkStateActive)
 	assertNodeState(ctx, t, fx.nodesStore, recB.NodeID, api.LinkStateActive)
 	assertNodeState(ctx, t, fx.nodesStore, recC.NodeID, api.LinkStateActive)
+}
+
+// TestDryRunDeleteReportsWithoutTrashing checks that --dry-run --delete
+// counts what a real run would trash (a deleted folder once), trashes
+// nothing, leaves the manifest alone, and still stops at --max-delete.
+func TestDryRunDeleteReportsWithoutTrashing(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		maxDelete int
+		wantErr   error
+		want      int64
+	}{
+		{name: "within the limit", maxDelete: 100, want: 2},
+		{name: "over the limit", maxDelete: 1, wantErr: pipeline.ErrMaxDeleteExceeded},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx := newDriveFixture(t, nil)
+			attachEvents(t, fx)
+			ctx := t.Context()
+
+			writeTestFile(t, fx.sourceDir, "keep.txt", "keep me")
+			writeTestFile(t, fx.sourceDir, "gone.txt", "delete me")
+			writeTestFile(t, fx.sourceDir, "olddir/a.txt", "inside deleted dir")
+
+			if _, err := buildEventRunner(t, fx, eventRunnerSpec{}).Run(ctx); err != nil {
+				t.Fatalf("run 1: %v", err)
+			}
+
+			goneRec := mustGetRecord(t, fx.manifest, "", "gone.txt")
+			dirRec := mustGetRecord(t, fx.manifest, "", "olddir")
+
+			if err := os.Remove(filepath.Join(fx.sourceDir, "gone.txt")); err != nil {
+				t.Fatalf("remove gone.txt: %v", err)
+			}
+
+			if err := os.RemoveAll(filepath.Join(fx.sourceDir, "olddir")); err != nil {
+				t.Fatalf("remove olddir: %v", err)
+			}
+
+			dryRun := buildEventRunner(t, fx, eventRunnerSpec{deleteMode: deleteEnabled, maxDelete: tc.maxDelete, dryRun: true})
+
+			sum, err := dryRun.Run(ctx)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("dry run err = %v, want %v", err, tc.wantErr)
+			}
+
+			if sum.Trashed != tc.want {
+				t.Errorf("dry run Trashed = %d, want %d", sum.Trashed, tc.want)
+			}
+
+			assertNodeState(ctx, t, fx.nodesStore, goneRec.NodeID, api.LinkStateActive)
+			assertNodeState(ctx, t, fx.nodesStore, dirRec.NodeID, api.LinkStateActive)
+			mustGetRecord(t, fx.manifest, "", "gone.txt")
+			mustGetRecord(t, fx.manifest, "olddir", "a.txt")
+		})
+	}
 }
 
 // TestNewlyExcludedItemIsNeverTrashed verifies C5 check 5: adding an exclude
