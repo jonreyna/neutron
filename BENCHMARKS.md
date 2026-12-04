@@ -2,6 +2,70 @@
 
 These are measurements against the live Proton Drive service, on a throwaway account. Each section says what was run and what it showed. Newer results go at the top.
 
+## 2026-12-04: a paid account, head to head with the official CLI
+
+The same tests as the first benchmark, run on my own Proton account (the paid Visionary plan) instead of the free throwaway account, to see whether its rate limits differ. Both tools ran one at a time, so they never shared the account's limit.
+
+**Setup:**
+
+- neutron built from 779bc21 (writer format 2, with the media type fix in jonreyna/neutron#35).
+- The official CLI was `cli-drive@0.9.0+75612299` (SDK `js@0.22.2`), run with `--skip-thumbnails`, `-f skip` and `-d merge`, so it never prompts.
+- The sample is the 5,200 files in 350 folders (59.7 MiB) from the format 2 benchmark below, the first 5,200 files of `/usr/include` in sorted order. The folder test is the same 1,110 empty folders.
+- Same machine, Go version and measurements as the first benchmark. Each neutron upload started from an empty manifest store. Every number is from one run.
+
+### Upload 5,200 small files
+
+| Tool | Settings | Time | Files a minute | `429`s | Peak RSS | CPU (user) |
+|---|---|---|---|---|---|---|
+| neutron | default (12 file workers) | 12m 28s | 417 | 0 | 71 MiB | 24.5 s |
+| neutron | `--concurrency-files 32` | **5m 35s** | **932** | 10 | 85 MiB | 23.6 s |
+| neutron | `--concurrency-files 64` | 9m 48s | 531 | 13 | 101 MiB | 24.6 s |
+| official CLI | defaults | 10m 48s | 482 | not reported | 335 MiB | 64.8 s |
+
+The paid account's limit is higher. With 32 file workers neutron uploaded 932 files a minute, about twice the 453 that 32 workers reached on the throwaway account. 64 workers drew more `429`s, and backing off from them made the run slower than with 32. The official CLI finished this time, a little faster than neutron's default and at half the speed of 32 workers. It used four to five times the memory and 2.6 times the CPU of either neutron run.
+
+### Run again with nothing changed
+
+| Tool | Time | Peak RSS |
+|---|---|---|
+| neutron | **5.8 s** | 29 MiB |
+| official CLI | stopped after 45 minutes, unfinished | 406 MiB |
+
+neutron compares the tree with its manifest store, so it uploaded nothing and finished in 5.8 s. The official CLI has no local state. It skips files with the same content, but it was still checking after 45 minutes, with nothing written to its output, and was stopped. This is the same behavior that kept the CLI busy for hours after each restart of my home directory backup.
+
+### Create 1,110 empty folders
+
+| Tool | Time | Folders a minute | Peak RSS |
+|---|---|---|---|
+| neutron | **52 s** | 1,277 | 42 MiB |
+| official CLI | 5m 04s | 219 | 171 MiB |
+
+### Download everything again
+
+| Tool | Command | Time | Files a minute | Peak RSS |
+|---|---|---|---|---|
+| neutron | `restore` (12 file workers, 8 folder workers) | **5m 02s** | 1,032 | 55 MiB |
+| official CLI | `filesystem download` | 14m 18s | 364 | 322 MiB |
+
+Both downloads matched the sample byte for byte (`diff -r`).
+
+### Watch soak
+
+`neutron watch` ran on a 289-file fixture while the soak script made 330 random changes in 15 minutes (the same mix as the first soak). Peak RSS was 62 MiB, and CPU about 1 s.
+
+One delete didn't reach Drive. A file deleted 20 seconds after its folder was renamed stayed in Drive and in the manifest store. `sync --dry-run --delete` didn't show it, because a dry run skips the delete pass altogether. A real `sync --delete` trashed it, and `watch` would have caught it at its next full reconcile (every 6 hours by default). Both bugs are open.
+
+### Against the targets
+
+| Target | Result |
+|---|---|
+| At least 200 folder creates a minute | Met: 1,277. |
+| At least 25 small-file uploads a minute | Met: 417 with default settings, 932 with 32 file workers. |
+| At least 5× the official CLI | Met for folders (5.8×) and for a run with nothing changed (more than 450×). Not met for a first upload of small files: 1.9× with 32 workers. Downloads are 2.8×. |
+| Peak RSS under 400 MiB | Met: 101 MiB at most. |
+| No sustained `429`s and no CAPTCHA | Met: none with default settings. The browser sign-in avoided the CAPTCHA that password sign-in got. |
+| A re-run with nothing changed finishes in minutes | Met: 5.8 s. |
+
 ## 2026-12-03: node keys locked like Proton's clients
 
 Writer format 2 locks node keys with S2K count byte 96 (65,536 octets of SHA-256), the count on every node key that the web app and the official CLI upload. Format 1 used 224 (16,777,216 octets), so every new file and folder cost two 16 MiB SHA-256 runs. That was most of the CPU gap with the official CLI in the first benchmark below.
