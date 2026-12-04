@@ -55,6 +55,10 @@ Both downloads matched the sample byte for byte (`diff -r`).
 
 One delete didn't reach Drive. A file deleted 20 seconds after its folder was renamed stayed in Drive and in the manifest store. `sync --dry-run --delete` didn't show it, because a dry run skips the delete pass altogether. A real `sync --delete` trashed it, and `watch` would have caught it at its next full reconcile (every 6 hours by default). Both are fixed: the dry run in jonreyna/neutron#40 and the missed delete in jonreyna/neutron#41, where a folder created just before its parent was renamed never got a watch.
 
+A second soak with both fixes (built from 2d6e682) made 350 random changes in 15 minutes, 43 of them folder renames or new folders with files. Peak RSS was 63 MiB, and CPU about 3 s. `watch` logged no warnings, `sync --dry-run --delete` afterward found nothing to upload or trash, and a restore matched the folder byte for byte (450 files).
+
+The official CLI then downloaded the same Drive folder: 507 items, exactly the 450 files and 56 folders plus the folder itself, so no stray drafts. Every file matched the source. A 6 MiB file (two blocks) uploaded by neutron also downloaded through the CLI with a matching SHA-1.
+
 ### Against the targets
 
 | Target | Result |
