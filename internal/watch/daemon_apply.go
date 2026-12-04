@@ -185,7 +185,7 @@ func (d *Daemon) applyPairedMove(ctx context.Context, mv pairedMove, now time.Ti
 		return err
 	}
 
-	d.queueMovedRescan(mv, now)
+	d.queueMovedRescan(ctx, mv, now)
 
 	return nil
 }
@@ -224,8 +224,10 @@ func (d *Daemon) carryPendingChanges(oldRel, newRel string) {
 // folder in the moved folder, at its new path. A change that was already
 // being applied when the rename happened found nothing at the old path and
 // was dropped; the check uploads anything whose manifest record no longer
-// matches the local file.
-func (d *Daemon) queueMovedRescan(mv pairedMove, now time.Time) {
+// matches the local file. It also watches every folder in a moved folder:
+// one created just before the rename has no watch yet, because its create
+// event, handled after the rename, named a path that was already gone.
+func (d *Daemon) queueMovedRescan(ctx context.Context, mv pairedMove, now time.Time) {
 
 	if !mv.isDir {
 		d.queueRescan(mv.newRel, false, now)
@@ -234,6 +236,9 @@ func (d *Daemon) queueMovedRescan(mv pairedMove, now time.Time) {
 
 	d.walkSubtree(mv.newRel, func(relPath string, isDir bool) {
 		d.queueRescan(relPath, isDir, now)
+		if isDir {
+			d.tree.addOne(ctx, relPath)
+		}
 	})
 }
 
