@@ -59,7 +59,7 @@ func (c *Client) prepareSnapshot(
 	sum := sha1.Sum(plaintext) //nolint:gosec // G401: Proton Drive XAttr.Common.Digests.SHA1 requires SHA-1
 	digest := hex.EncodeToString(sum[:])
 
-	nf, err := c.newFileFor(ctx, parentID, name, o, snap.size)
+	nf, err := c.newFileFor(ctx, parentID, name, f, o, snap.size)
 	if err != nil {
 		return nil, err
 	}
