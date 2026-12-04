@@ -61,7 +61,7 @@ earlier benchmarks on a free account, and the watch soak.
 | Platforms | Linux | Linux, macOS, Windows |
 | Written in | Go, standard library only | TypeScript on Bun, with 77 npm packages at runtime |
 | Sign-in | Browser, or password with two-factor | Browser |
-| Session storage | A `0600` file in `~/.local/state/neutron` | The OS secret store, or `pass` |
+| Session storage | The OS secret store (Secret Service), or a `0600` file | The OS secret store, or `pass` |
 | Upload files and folders | Yes | Yes |
 | Incremental sync from a local manifest | Yes | No: it checks every file again remotely |
 | Keep a folder in sync as it changes (`watch`) | Yes, with inotify and a systemd unit | No |
@@ -85,8 +85,8 @@ earlier benchmarks on a free account, and the watch soak.
 
 neutron's `go.mod` has no `require` lines and there is no `go.sum`. The binary
 holds Go's standard library and neutron's own code, nothing else. The OpenPGP
-subset, SRP, bcrypt, the Drive client, the manifest store and the inotify
-watcher are all written here, so the only code it runs is code that's in this
+subset, SRP, bcrypt, the Drive client, the manifest store, the inotify watcher
+and the D-Bus client that reaches the OS keyring are all written here, so the only code it runs is code that's in this
 repository or in Go itself.
 
 The official CLI is TypeScript compiled into a 97 MB Bun binary. At the
@@ -153,13 +153,26 @@ The pre-commit hook runs the full check below before every commit.
 `neutron login` signs in to Proton and saves the session for a profile
 (`--profile`, default `default`). It shows Proton's third-party disclosure,
 then asks for the password, a two-factor code if the account uses one, and the
-mailbox password if the account has two. The session goes to
-`$XDG_STATE_HOME/neutron/<profile>/session.json` (or
-`~/.local/state/neutron/<profile>/session.json`), written atomically with mode
-`0600` in a `0700` directory. Answers can also be piped in, one per line.
+mailbox password if the account has two. Answers can also be piped in, one
+per line.
+
+The session goes to the OS keyring: the freedesktop Secret Service that GNOME
+Keyring, KWallet and KeePassXC provide, as "neutron session for profile
+<profile>" in the login keyring. It crosses D-Bus encrypted, and a locked
+keyring asks for its password the usual way. Where there's no keyring (a
+headless server, or a systemd unit that starts before the desktop unlocks it),
+login says so and writes `$XDG_STATE_HOME/neutron/<profile>/session.json` (or
+`~/.local/state/neutron/<profile>/session.json`) instead, atomically with mode
+`0600` in a `0700` directory. `--session-store keyring` or `--session-store
+file` picks one and skips the fallback. When a profile has both, the file wins,
+so a session saved before this change keeps working; logging in again moves it
+into the keyring and removes the file. Token refreshes write the session back
+wherever it lives. If the keyring is down when a command starts, it exits with
+1 rather than 4, so the watch unit retries instead of waiting for a login.
 
 ```bash
 neutron login --username you@proton.me
+neutron login --username you@proton.me --profile server --session-store file
 ```
 
 If Proton asks for a CAPTCHA (exit code 5), sign in through the browser
@@ -205,7 +218,7 @@ There is no Makefile. The `go` command does the work, and
 | Build | `go build -o build/bin/neutron ./cmd/neutron`. Go embeds the version and git revision, so no `-ldflags` are needed |
 | Fuzz one target deeply | `go test -run='^$' -fuzz='^FuzzParse$' -fuzztime=60s ./internal/pgp/packet`. Plain `go test ./...` already runs every seed corpus |
 | Benchmarks | `go test -run='^$' -bench=. ./...` |
-| Test oracles | `go test -tags oracle ./...` (needs Sequoia's `sq`) and `go test -tags live_proton ./...` (needs the throwaway account and Proton's official `proton-drive` CLI). Plain `go test ./...` never needs either |
+| Test oracles | `go test -tags oracle ./...` (needs Sequoia's `sq`) and `go test -tags live_proton ./...` (needs the throwaway account and Proton's official `proton-drive` CLI). `go test -tags live_keyring ./internal/keyring` saves, reads and deletes a throwaway secret in your desktop's keyring. Plain `go test ./...` needs none of them |
 
 Never run a bare `go build` in a package directory: it writes the binary in
 place. Use `-o build/bin/...`, or `go vet ./...` to compile-check.
@@ -220,7 +233,7 @@ Every change reaches `main` through a pull request. CI
 |---|---|
 | Lint, vet, race tests and binary guard | `.githooks/pre-commit`, the same script as the local hook |
 | Shuffled tests and coverage | `go test -race -shuffle=on -count=3 ./...`, then coverage in the job summary and as an artifact |
-| Build (linux/amd64, linux/arm64) | `go build -trimpath`, `neutron --help`, `go vet` with the `oracle` and `live_proton` tags, and `go doc` for every package |
+| Build (linux/amd64, linux/arm64) | `go build -trimpath`, `neutron --help`, `go vet` with the `oracle`, `live_proton` and `live_keyring` tags, and `go doc` for every package |
 | Differential tests against sq | `go test -tags oracle ./...` in an Arch Linux container with `sequoia-sq` |
 | Fuzz, one job per target | 45 seconds per target on pull requests, 10 minutes on the weekly run; a failing input is kept as an artifact |
 | Vulnerability check | `govulncheck`, which also flags known bugs in the pinned Go toolchain |
@@ -238,6 +251,6 @@ CI.
 | Path | Contents |
 |---|---|
 | `cmd/neutron` | The command |
-| `internal/` | Everything the command uses (OpenPGP subset, SRP, bcrypt, store, Drive client, sync tool) |
+| `internal/` | Everything the command uses (OpenPGP subset, SRP, bcrypt, store, Drive client, sync tool, D-Bus and keyring clients) |
 | `testdata/vectors/` | Crypto test vectors, all stored as text |
 | `build/` | Build output (ignored) |

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"testing"
 	"time"
 )
@@ -141,18 +142,20 @@ func TestStore(t *testing.T) {
 	}
 }
 
-// TestStoreWithoutBus checks that a Store with no session bus reports
-// the Secret Service as unavailable.
+// TestStoreWithoutBus checks that a Store with no session bus reports the
+// Secret Service as unavailable, and as holding nothing when there's no
+// bus at all.
 func TestStoreWithoutBus(t *testing.T) {
 
 	t.Parallel()
 
 	tests := []struct {
-		name string
-		env  map[string]string
+		name     string
+		env      map[string]string
+		notExist bool
 	}{
-		{name: "no address", env: map[string]string{}},
-		{name: "nothing listening", env: map[string]string{"DBUS_SESSION_BUS_ADDRESS": "unix:abstract=neutron-keyring-test-nobody"}},
+		{name: "no session bus at all", env: map[string]string{}, notExist: true},
+		{name: "a bus that isn't running", env: map[string]string{"DBUS_SESSION_BUS_ADDRESS": "unix:abstract=neutron-keyring-test-nobody"}},
 	}
 
 	for _, tc := range tests {
@@ -161,8 +164,10 @@ func TestStoreWithoutBus(t *testing.T) {
 			t.Parallel()
 
 			s := New(func(k string) string { return tc.env[k] })
-			if _, err := s.Load(t.Context(), "default"); !errors.Is(err, ErrUnavailable) {
-				t.Errorf("Load() error = %v, want ErrUnavailable", err)
+
+			_, err := s.Load(t.Context(), "default")
+			if !errors.Is(err, ErrUnavailable) || errors.Is(err, fs.ErrNotExist) != tc.notExist {
+				t.Errorf("Load() error = %v, want ErrUnavailable, wrapping fs.ErrNotExist: %v", err, tc.notExist)
 			}
 		})
 	}

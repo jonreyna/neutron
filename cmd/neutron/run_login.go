@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,7 +13,21 @@ import (
 	"github.com/jonreyna/neutron/internal/profile"
 )
 
-// runLogin signs in to Proton and writes the profile's session file. It
+const (
+	// sessionStoreAuto keeps the session in the OS keyring when there is
+	// one, and in session.json otherwise.
+	sessionStoreAuto = "auto"
+	// sessionStoreKeyring keeps the session in the OS keyring, or fails.
+	sessionStoreKeyring = "keyring"
+	// sessionStoreFile keeps the session in session.json.
+	sessionStoreFile = "file"
+	// savedInKeyring finishes the result line of a login whose session
+	// went to the keyring.
+	savedInKeyring = "saved the session in the OS keyring"
+)
+
+// runLogin signs in to Proton and keeps the profile's session in the OS
+// keyring or in session.json, as --session-store says. It
 // prints Proton's third-party disclosure first. With --browser it prints a
 // sign-in URL for Proton's account page and waits for the user to sign in
 // there; otherwise it prompts on stderr for whatever the account needs:
@@ -25,7 +40,7 @@ func runLogin(ctx context.Context, args []string, proc *process) error {
 		return err
 	}
 
-	prof, err := profile.New(opts.profile, proc.getenv)
+	prof, err := newProfile(opts.profile, proc)
 	if err != nil {
 		return errorUsage(err)
 	}
@@ -64,12 +79,12 @@ func runLogin(ctx context.Context, args []string, proc *process) error {
 
 	defer account.ClearSession(&session)
 
-	if err = prof.WriteSession(session); err != nil {
-		return fmt.Errorf("save session: %w", err)
+	where, err := storeLoginSession(ctx, prof, session, opts.sessionStore, proc)
+	if err != nil {
+		return err
 	}
 
-	_, err = fmt.Fprintf(proc.stdout, "logged in as %s and wrote %s\n", username, prof.SessionPath())
-	if err != nil {
+	if _, err = fmt.Fprintf(proc.stdout, "logged in as %s and %s\n", username, where); err != nil {
 		return fmt.Errorf("write result: %w", err)
 	}
 
@@ -77,7 +92,7 @@ func runLogin(ctx context.Context, args []string, proc *process) error {
 }
 
 // loginBrowser signs in through Proton's account page, the way Proton's
-// official CLI does, and writes the profile's session file.
+// official CLI does, and keeps the profile's session.
 func loginBrowser(ctx context.Context, opts *loginOptions, prof profile.Profile, proc *process) error {
 
 	session, err := account.LoginBrowser(ctx, account.LoginBrowserInput{
@@ -98,16 +113,58 @@ func loginBrowser(ctx context.Context, opts *loginOptions, prof profile.Profile,
 
 	defer account.ClearSession(&session)
 
-	if err = prof.WriteSession(session); err != nil {
-		return fmt.Errorf("save session: %w", err)
+	where, err := storeLoginSession(ctx, prof, session, opts.sessionStore, proc)
+	if err != nil {
+		return err
 	}
 
-	_, err = fmt.Fprintf(proc.stdout, "logged in through the browser and wrote %s\n", prof.SessionPath())
-	if err != nil {
+	if _, err = fmt.Fprintf(proc.stdout, "logged in through the browser and %s\n", where); err != nil {
 		return fmt.Errorf("write result: %w", err)
 	}
 
 	return nil
+}
+
+// storeLoginSession keeps a new session where store says, and returns
+// what it did, to finish the login's result line. With [sessionStoreAuto]
+// it tries the OS keyring and falls back to the session file, saying why
+// on stderr.
+func storeLoginSession(
+	ctx context.Context, prof profile.Profile, session account.Session, store string, proc *process,
+) (string, error) {
+
+	inFile := "wrote " + prof.SessionPath()
+
+	switch store {
+	case sessionStoreFile:
+		if err := prof.StoreSessionInFile(ctx, session); err != nil {
+			return "", fmt.Errorf("save session: %w", err)
+		}
+
+		return inFile, nil
+	case sessionStoreKeyring:
+		if err := prof.StoreSessionInSecretStore(ctx, session); err != nil {
+			return "", fmt.Errorf("save session: %w", err)
+		}
+
+		return savedInKeyring, nil
+	}
+
+	keyringErr := prof.StoreSessionInSecretStore(ctx, session)
+	if keyringErr == nil {
+		return savedInKeyring, nil
+	}
+
+	if err := prof.StoreSessionInFile(ctx, session); err != nil {
+		return "", fmt.Errorf("save session: %w", errors.Join(keyringErr, err))
+	}
+
+	const note = "the OS keyring didn't take the session, so it went to a file: %v\n"
+	if _, err := fmt.Fprintf(proc.stderr, note, keyringErr); err != nil {
+		return "", fmt.Errorf("write keyring note: %w", err)
+	}
+
+	return inFile, nil
 }
 
 // parseLoginFlags parses the flags of neutron login.
@@ -121,6 +178,9 @@ func parseLoginFlags(args []string, stderr io.Writer) (loginOptions, error) {
 	fs.StringVar(&opts.username, "username", "", "Proton username or email (prompted for when empty)")
 	fs.BoolVar(&opts.browser, "browser", false,
 		"sign in through Proton's account page in a browser, which handles any CAPTCHA")
+	fs.StringVar(&opts.sessionStore, "session-store", sessionStoreAuto,
+		"where to keep the session: keyring (the OS keyring), file (session.json), "+
+			"or auto (the keyring when there is one)")
 	fs.StringVar(&opts.apiURL, "api-url", "", "Proton API base URL, for testing against a fake server")
 
 	if err := fs.Parse(args); err != nil {
@@ -129,6 +189,12 @@ func parseLoginFlags(args []string, stderr io.Writer) (loginOptions, error) {
 
 	if fs.NArg() > 0 {
 		return loginOptions{}, errorUsage(fmt.Errorf("login: %w %q", errUnexpectedArgument, fs.Arg(0)))
+	}
+
+	switch opts.sessionStore {
+	case sessionStoreAuto, sessionStoreKeyring, sessionStoreFile:
+	default:
+		return loginOptions{}, errorUsage(fmt.Errorf("login: %w %q", errUnknownSessionStore, opts.sessionStore))
 	}
 
 	return opts, nil

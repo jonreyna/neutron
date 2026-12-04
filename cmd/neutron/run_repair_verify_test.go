@@ -204,7 +204,7 @@ func seedFormatZeroFiles(
 
 	t.Helper()
 
-	sess, err := fx.prof.ReadSession()
+	sess, err := fx.prof.ReadSession(ctx)
 	if err != nil {
 		t.Fatalf("ReadSession: %v", err)
 	}

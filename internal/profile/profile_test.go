@@ -92,13 +92,13 @@ func TestWriteSession(t *testing.T) {
 			}
 
 			want := newTestSession()
-			if err := p.WriteSession(want); err != nil {
+			if err := p.WriteSession(t.Context(), want); err != nil {
 				t.Fatalf("WriteSession: %v", err)
 			}
 
 			// A second write replaces the first, as a token refresh does.
 			want.AccessToken = "rotated"
-			if err := p.WriteSession(want); err != nil {
+			if err := p.WriteSession(t.Context(), want); err != nil {
 				t.Fatalf("WriteSession again: %v", err)
 			}
 
@@ -114,7 +114,7 @@ func TestWriteSession(t *testing.T) {
 				t.Errorf("state directory holds %d entries, want only %s", len(entries), sessionFile)
 			}
 
-			got, err := p.ReadSession()
+			got, err := p.ReadSession(t.Context())
 			if err != nil {
 				t.Fatalf("ReadSession: %v", err)
 			}
@@ -154,7 +154,7 @@ func TestReadSessionErrors(t *testing.T) {
 				writeTestFile(t, p.SessionPath(), tc.contents, tc.mode)
 			}
 
-			if _, err := p.ReadSession(); !errors.Is(err, tc.wantErr) {
+			if _, err := p.ReadSession(t.Context()); !errors.Is(err, tc.wantErr) {
 				t.Fatalf("ReadSession() error = %v, want %v", err, tc.wantErr)
 			}
 		})
@@ -164,7 +164,7 @@ func TestReadSessionErrors(t *testing.T) {
 
 		t.Parallel()
 
-		if _, err := newTestProfile(t).ReadSession(); !errors.Is(err, fs.ErrNotExist) {
+		if _, err := newTestProfile(t).ReadSession(t.Context()); !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("ReadSession() error = %v, want fs.ErrNotExist", err)
 		}
 	})
@@ -176,7 +176,7 @@ func TestReadSessionErrors(t *testing.T) {
 		p := newTestProfile(t)
 		writeTestFile(t, p.SessionPath(), "not json", 0o600)
 
-		if _, err := p.ReadSession(); err == nil {
+		if _, err := p.ReadSession(t.Context()); err == nil {
 			t.Fatal("ReadSession() error = nil, want a decode error")
 		}
 	})

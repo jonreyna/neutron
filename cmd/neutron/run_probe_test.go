@@ -214,7 +214,7 @@ func newTestStore(ctx context.Context, t *testing.T, srv *drivetest.Server, env 
 		t.Fatal(err)
 	}
 
-	session, err := prof.ReadSession()
+	session, err := prof.ReadSession(ctx)
 	if err != nil {
 		t.Fatalf("ReadSession: %v", err)
 	}

@@ -29,7 +29,8 @@
 # - interfacebloat max 3 (house rule 7).
 # - tagliatelle: our own files use snake_case JSON. Proton's API uses Go-style
 #   PascalCase (LinkID, ParentLinkID), so internal/drive/api has an override.
-# - run.build-tags includes oracle and live_proton so gated tests are linted.
+# - run.build-tags includes oracle, live_proton and live_keyring so gated
+#   tests are linted.
 #
 # Loosened on purpose: godot capital (rule 3 lowercase names), unused
 # parameters-are-used, wrapcheck report-internal-errors, goconst
@@ -42,7 +43,7 @@ version: "2"
 
 run:
   tests: true
-  build-tags: [oracle, live_proton]
+  build-tags: [oracle, live_proton, live_keyring]
 
 linters:
   default: all

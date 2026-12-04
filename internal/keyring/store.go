@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"time"
 
 	"github.com/jonreyna/neutron/internal/dbus"
@@ -52,7 +53,10 @@ func (s *Store) Save(ctx context.Context, profile string, secret []byte) error {
 	return c.createItem(ctx, collection, "neutron session for profile "+profile, attributes(profile), secret)
 }
 
-// Load returns the secret stored for profile, or [ErrNotFound].
+// Load returns the secret stored for profile, or [ErrNotFound], which it
+// wraps with [fs.ErrNotExist] so callers can test for a missing secret
+// without importing this package. Where there's no session bus at all,
+// its [ErrUnavailable] wraps [fs.ErrNotExist] too.
 func (s *Store) Load(ctx context.Context, profile string) ([]byte, error) {
 
 	ctx, cancel := withDefaultTimeout(ctx)
@@ -71,7 +75,7 @@ func (s *Store) Load(ctx context.Context, profile string) ([]byte, error) {
 	}
 
 	if len(items) == 0 {
-		return nil, fmt.Errorf("profile %q: %w", profile, ErrNotFound)
+		return nil, fmt.Errorf("profile %q: %w: %w", profile, ErrNotFound, fs.ErrNotExist)
 	}
 
 	return c.secret(ctx, items[0])
@@ -108,9 +112,11 @@ func (s *Store) Delete(ctx context.Context, profile string) error {
 // open connects to the session bus and opens a Secret Service session.
 func (s *Store) open(ctx context.Context) (*client, error) {
 
+	// With no session bus at all, nothing can have been stored, so the
+	// error also wraps fs.ErrNotExist, as a missing secret's does.
 	address, err := dbus.SessionBusAddress(s.getenv)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w: %w", ErrUnavailable, err, fs.ErrNotExist)
 	}
 
 	conn, err := dbus.Dial(ctx, address)

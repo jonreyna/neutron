@@ -98,7 +98,7 @@ jobs:
         run: ./build/bin/neutron --help
       - name: Compile the tagged tests
         if: matrix.arch == 'amd64'
-        run: go vet -tags oracle,live_proton ./...
+        run: go vet -tags oracle,live_proton,live_keyring ./...
       - name: Check that go doc renders every package
         if: matrix.arch == 'amd64'
         run: |

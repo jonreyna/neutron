@@ -46,12 +46,12 @@ func runProbe(ctx context.Context, args []string, proc *process) error {
 		return err
 	}
 
-	prof, err := profile.New(opts.profile, proc.getenv)
+	prof, err := newProfile(opts.profile, proc)
 	if err != nil {
 		return errorUsage(err)
 	}
 
-	session, err := prof.ReadSession()
+	session, err := prof.ReadSession(ctx)
 	if err != nil {
 		return fmt.Errorf("load session: %w", err)
 	}
@@ -67,11 +67,11 @@ func runProbe(ctx context.Context, args []string, proc *process) error {
 
 	acct, err := account.NewClient(session, &account.ClientConfig{
 		API: newAPIConfig(opts.apiURL, &http.Client{Transport: transport, Timeout: probeHTTPTimeout}),
-		RefreshHook: func(_ context.Context, rotated account.Session) error {
+		RefreshHook: func(ctx context.Context, rotated account.Session) error {
 
 			defer account.ClearSession(&rotated)
 
-			return prof.WriteSession(rotated)
+			return prof.WriteSession(ctx, rotated)
 		},
 	})
 	if err != nil {
