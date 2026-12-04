@@ -2,6 +2,7 @@ package watch_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -553,6 +554,114 @@ func TestWatchRenameDuringUploadUploadsTheRest(t *testing.T) {
 
 	if err := wait(); err != nil {
 		t.Fatalf("wait: %v", err)
+	}
+}
+
+// TestWatchFolderCreatedBeforeParentRenameStaysWatched verifies a folder
+// created just before its parent folder is renamed keeps getting watched
+// when the daemon handles the folder's create event only after the rename,
+// so later changes inside it still sync.
+func TestWatchFolderCreatedBeforeParentRenameStaysWatched(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		// change edits the new folder after it reached Drive.
+		change func(t *testing.T, fx *watchFixture)
+		// synced reports whether the change reached the manifest.
+		synced func(fx *watchFixture) bool
+	}{
+		{
+			name: "file deleted",
+			change: func(t *testing.T, fx *watchFixture) {
+
+				t.Helper()
+
+				if err := os.Remove(filepath.Join(fx.sourceDir, "b", "new", "f.txt")); err != nil {
+					t.Fatalf("remove f.txt: %v", err)
+				}
+			},
+			synced: func(fx *watchFixture) bool {
+				_, err := fx.manifest.Get("b/new", "f.txt")
+				return errors.Is(err, store.ErrNotFound)
+			},
+		},
+		{
+			name:   "file created",
+			change: func(t *testing.T, fx *watchFixture) { t.Helper(); fx.writeFile(t, "b/new/g.txt", []byte("g")) },
+			synced: func(fx *watchFixture) bool {
+				_, err := fx.manifest.Get("b/new", "g.txt")
+				return err == nil
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx, _ := newWatchFixture(t, nil)
+			fx.writeFile(t, "a/one.txt", []byte("one"))
+
+			// Create a/new and rename a to b while the daemon is busy
+			// uploading trigger.txt, so it reads the create event for
+			// a/new only after a/new is gone.
+			wrapped := &backendActAfterUpload{
+				BackendInterface: fx.backend,
+				trash:            fx.backend,
+				trigger:          filepath.Join(fx.sourceDir, "trigger.txt"),
+				act: func() error {
+
+					if err := os.Mkdir(filepath.Join(fx.sourceDir, "a", "new"), 0o750); err != nil {
+						return fmt.Errorf("mkdir a/new: %w", err)
+					}
+
+					if err := os.WriteFile(filepath.Join(fx.sourceDir, "a", "new", "f.txt"), []byte("f"), 0o600); err != nil {
+						return fmt.Errorf("write a/new/f.txt: %w", err)
+					}
+
+					if err := os.Rename(filepath.Join(fx.sourceDir, "a"), filepath.Join(fx.sourceDir, "b")); err != nil {
+						return fmt.Errorf("rename a to b: %w", err)
+					}
+
+					return nil
+				},
+			}
+
+			_, wait := startDaemon(t, &watch.Config{
+				Profile:        "new-folder-parent-renamed-test",
+				Source:         fx.sourceDir,
+				Dest:           "/my-files/watch-new-folder-parent-renamed",
+				StateDir:       fx.stateDir,
+				Store:          fx.manifest,
+				Backend:        wrapped,
+				QuietPeriod:    100 * time.Millisecond,
+				MaxDelay:       time.Second,
+				RemotePoll:     time.Hour,
+				ReconcileEvery: time.Hour,
+				Delete:         true,
+			})
+
+			fx.writeFile(t, "trigger.txt", []byte("trigger"))
+
+			waitUntil(t, "b/new/f.txt uploaded", func() bool {
+				_, err := fx.manifest.Get("b/new", "f.txt")
+				return err == nil
+			})
+
+			if err, ok := wrapped.actErr.Load().(error); ok {
+				t.Fatalf("change during upload: %v", err)
+			}
+
+			tc.change(t, fx)
+			waitUntil(t, "change inside b/new synced", func() bool { return tc.synced(fx) })
+
+			if err := wait(); err != nil {
+				t.Fatalf("wait: %v", err)
+			}
+		})
 	}
 }
 
