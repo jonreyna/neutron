@@ -22,6 +22,7 @@ import (
 	"github.com/jonreyna/neutron/internal/drive/nodes"
 	"github.com/jonreyna/neutron/internal/drive/upload"
 	"github.com/jonreyna/neutron/internal/filter"
+	"github.com/jonreyna/neutron/internal/keyring"
 	"github.com/jonreyna/neutron/internal/pace"
 	"github.com/jonreyna/neutron/internal/pipeline"
 	"github.com/jonreyna/neutron/internal/profile"
@@ -92,7 +93,9 @@ func newLiveHarness(ctx context.Context, t *testing.T, profName string) *liveHar
 		t.Fatalf("profile.New(%q): %v", profName, err)
 	}
 
-	sess, err := prof.ReadSession()
+	prof.Secrets = keyring.New(os.Getenv)
+
+	sess, err := prof.ReadSession(ctx)
 	if err != nil {
 		t.Fatalf("ReadSession: %v", err)
 	}
@@ -113,9 +116,9 @@ func newLiveHarness(ctx context.Context, t *testing.T, profName string) *liveHar
 
 	acct, err := account.NewClient(sess, &account.ClientConfig{
 		API: apiCfg,
-		RefreshHook: func(_ context.Context, rotated account.Session) error {
+		RefreshHook: func(ctx context.Context, rotated account.Session) error {
 			defer account.ClearSession(&rotated)
-			return prof.WriteSession(rotated)
+			return prof.WriteSession(ctx, rotated)
 		},
 	})
 	if err != nil {

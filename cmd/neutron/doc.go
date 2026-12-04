@@ -12,7 +12,8 @@
 //
 // login signs in to Proton and writes the profile's session file:
 //
-//	neutron login [--profile NAME] [--username USER] [--browser] [--api-url URL]
+//	neutron login [--profile NAME] [--username USER] [--browser]
+//	              [--session-store auto|keyring|file] [--api-url URL]
 //
 // With --browser it signs in the way Proton's official CLI does: it prints
 // a URL for Proton's account page, where the user signs in (password, two
@@ -22,9 +23,13 @@
 // username (unless --username gives it), the password, a two-factor code,
 // and the mailbox password, as the account needs them. On a terminal the
 // passwords are read with echo off; otherwise every answer is read as one
-// line of standard input. The session goes to
-// $XDG_STATE_HOME/neutron/NAME/session.json, written atomically with mode
-// 0600 (see internal/profile).
+// line of standard input. The session goes to the OS keyring, the
+// freedesktop Secret Service on the session bus (see internal/keyring).
+// Where there's none, --session-store auto (the default) says so on
+// stderr and writes $XDG_STATE_HOME/neutron/NAME/session.json instead,
+// atomically with mode 0600 (see internal/profile); keyring and file pick
+// one store without the fallback. Every command reads session.json first
+// when it exists, and the keyring otherwise.
 //
 // probe checks uploads against the live service with the profile's
 // session:

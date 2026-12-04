@@ -64,7 +64,7 @@ func newSyncCLIFixture(t *testing.T) *syncCLIFixture {
 		t.Fatalf("profile.New: %v", err)
 	}
 
-	if err = prof.WriteSession(sess); err != nil {
+	if err = prof.WriteSession(t.Context(), sess); err != nil {
 		t.Fatalf("WriteSession: %v", err)
 	}
 

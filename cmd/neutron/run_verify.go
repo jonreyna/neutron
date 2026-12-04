@@ -60,7 +60,7 @@ func runVerify(ctx context.Context, args []string, proc *process) error {
 		return err
 	}
 
-	prof, err := profile.New(opts.profile, proc.getenv)
+	prof, err := newProfile(opts.profile, proc)
 	if err != nil {
 		return errorUsage(err)
 	}
@@ -169,7 +169,7 @@ func openStrictDownloader(
 	transport http.RoundTripper,
 ) (*download.Client, error) {
 
-	sess, err := prof.ReadSession()
+	sess, err := prof.ReadSession(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read profile session: %w", err)
 	}
@@ -181,9 +181,9 @@ func openStrictDownloader(
 
 	acct, err := account.NewClient(sess, &account.ClientConfig{
 		API: apiCfg,
-		RefreshHook: func(_ context.Context, rotated account.Session) error {
+		RefreshHook: func(ctx context.Context, rotated account.Session) error {
 			defer account.ClearSession(&rotated)
-			return prof.WriteSession(rotated)
+			return prof.WriteSession(ctx, rotated)
 		},
 	})
 	if err != nil {

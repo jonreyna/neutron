@@ -21,6 +21,10 @@ var errUnknownCommand = errors.New("unknown command")
 // flags.
 var errUnexpectedArgument = errors.New("unexpected argument")
 
+// errUnknownSessionStore reports a --session-store value other than auto,
+// keyring or file.
+var errUnknownSessionStore = errors.New("unknown session store")
+
 // run executes the command line in args, which excludes the program name.
 // Command output goes to proc.stdout and diagnostics to proc.stderr;
 // canceling ctx stops the command. The returned error maps to the exit

@@ -36,10 +36,14 @@ func TestRunLogin(t *testing.T) {
 		wantCode    int
 	}{
 		{
-			name:        "one password, username prompted",
-			account:     drivetest.AccountConfig{Username: "alice@proton.me", Password: "pw"},
-			stdin:       "alice@proton.me\npw\n",
-			wantPrompts: []string{account.Disclosure, "Proton username: ", "Password: "},
+			name:    "one password, username prompted",
+			account: drivetest.AccountConfig{Username: "alice@proton.me", Password: "pw"},
+			stdin:   "alice@proton.me\npw\n",
+			wantPrompts: []string{
+				account.Disclosure, "Proton username: ", "Password: ",
+				// The tests have no session bus, so auto falls back to the file.
+				"the OS keyring didn't take the session, so it went to a file",
+			},
 		},
 		{
 			name: "two factor and mailbox password, username given",
@@ -80,6 +84,25 @@ func TestRunLogin(t *testing.T) {
 			account:  drivetest.AccountConfig{Username: "alice@proton.me", Password: "pw"},
 			args:     []string{"--username", "alice@proton.me"},
 			wantCode: exitFailed,
+		},
+		{
+			name:        "the session in a file on request",
+			account:     drivetest.AccountConfig{Username: "alice@proton.me", Password: "pw"},
+			args:        []string{"--username", "alice@proton.me", "--session-store", "file"},
+			stdin:       "pw\n",
+			wantPrompts: []string{"Password: "},
+		},
+		{
+			name:     "the keyring on request where there is none",
+			account:  drivetest.AccountConfig{Username: "alice@proton.me", Password: "pw"},
+			args:     []string{"--username", "alice@proton.me", "--session-store", "keyring"},
+			stdin:    "pw\n",
+			wantCode: exitFailed,
+		},
+		{
+			name:     "an unknown session store",
+			args:     []string{"--session-store", "vault"},
+			wantCode: exitUsage,
 		},
 		{
 			name:     "an invalid profile",

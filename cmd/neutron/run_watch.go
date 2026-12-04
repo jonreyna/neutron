@@ -32,7 +32,7 @@ func runWatch(ctx context.Context, args []string, proc *process) error {
 		return err
 	}
 
-	prof, err := profile.New(opts.sync.profile, proc.getenv)
+	prof, err := newProfile(opts.sync.profile, proc)
 	if err != nil {
 		return errorUsage(err)
 	}
@@ -225,7 +225,7 @@ func executeWatchRun(
 	proc *process,
 ) error {
 
-	session, err := prof.ReadSession()
+	session, err := prof.ReadSession(ctx)
 	if err != nil {
 		return fmt.Errorf("load session: %w", err)
 	}
@@ -286,9 +286,9 @@ func buildWatchAccountClient(
 
 	acct, err := account.NewClient(session, &account.ClientConfig{
 		API: apiCfg,
-		RefreshHook: func(_ context.Context, rotated account.Session) error {
+		RefreshHook: func(ctx context.Context, rotated account.Session) error {
 			defer account.ClearSession(&rotated)
-			return prof.WriteSession(rotated)
+			return prof.WriteSession(ctx, rotated)
 		},
 	})
 	if err != nil {
