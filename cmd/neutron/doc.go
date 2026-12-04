@@ -51,7 +51,8 @@
 //	neutron sync --source DIR --dest /my-files/DIR [--profile NAME] [flags]
 //
 // It walks DIR, skips what the profile's manifest store shows is unchanged,
-// uploads new files and new revisions of changed ones, and with --delete
+// uploads new files and new revisions of changed ones, up to
+// --concurrency-files at once (default 32), and with --delete
 // moves items deleted locally to Drive's trash (at most --max-delete).
 // --dry-run reports what it would do, with --delete listing each item it
 // would trash and stopping at --max-delete as a real run would. A run
