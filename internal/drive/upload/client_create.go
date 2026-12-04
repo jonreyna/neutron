@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 
 	"github.com/jonreyna/neutron/internal/drive/api"
@@ -11,12 +12,14 @@ import (
 	"github.com/jonreyna/neutron/internal/drive/nodes"
 )
 
-// newFileFor validates name, loads the parent folder's keys, and generates
-// the file's node key, content key, encrypted name, and name hash.
+// newFileFor validates name, loads the parent folder's keys, generates
+// the file's node key, content key, encrypted name, and name hash, and
+// chooses its media type from name and the content r.
 func (c *Client) newFileFor(
 	ctx context.Context,
 	parentID string,
 	name string,
+	r io.ReaderAt,
 	o *Options,
 	size int64,
 ) (*newFile, error) {
@@ -48,7 +51,7 @@ func (c *Client) newFileFor(
 		return nil, err
 	}
 
-	nf.req.MIMEType = o.mimeType()
+	nf.req.MIMEType = o.mimeType(name, r)
 	nf.req.IntendedUploadSize = intendedFileSize(size)
 
 	return nf, nil

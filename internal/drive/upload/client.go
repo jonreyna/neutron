@@ -48,7 +48,8 @@ const (
 	DefaultBatchSize = 8
 	// DefaultInFlight is the default [Config.InFlight].
 	DefaultInFlight = 4
-	// defaultMIMEType is recorded on new files without [Options.MIMEType].
+	// defaultMIMEType is recorded on new files without [Options.MIMEType]
+	// whose type neither their extension nor their content shows.
 	defaultMIMEType = "application/octet-stream"
 	// unknownTool is recorded when [Config.Tool] is empty.
 	unknownTool = "unknown"
