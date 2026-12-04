@@ -149,8 +149,16 @@ the oracle run wasn't needed.
 | 18 | Caught | `TestMoveFailureModeRow18WrongParentHashKey` |
 | 19 | Caught | `TestLockSecretMatchesProtonClients` (every golden vector) |
 
-Writer format version 2 is ready to freeze once the real account's public
-keys and probe are checked.
+Writer format version 2 was frozen on 2026-12-03, after these checks on
+the real account:
+
+- Its address keys are Curve25519 and its account key is RSA, which
+  `neutron` now reads (row 20).
+- `neutron probe` passed every check.
+- The web app downloaded the probe's files with matching SHA-1, and
+  previewed the text file.
+
+Any change to `Model`'s output bytes from here on is writer format version 3.
 
 ### 2026-12-02: `openpgp-v1.5`, writer format version 1
 
