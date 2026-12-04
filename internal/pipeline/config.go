@@ -54,7 +54,9 @@ type Config struct {
 	// [DefaultMaxDelete] (100); negative disables the cap.
 	MaxDelete int
 	// DryRun walks and compares without creating remote folders, uploading
-	// files, or mutating the manifest store.
+	// files, trashing anything, or mutating the manifest store. With Delete
+	// it logs and counts each item a real run would trash, and still stops
+	// at MaxDelete.
 	DryRun bool
 	// Observer optionally receives skip, exclude, failure, and delete events.
 	Observer *Observer
