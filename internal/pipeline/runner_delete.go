@@ -26,10 +26,11 @@ const (
 
 // runDeletePass implements rule 5: when Delete is enabled, moves locally
 // deleted tracked items to Proton Drive trash, aborting before trashing
-// anything if candidates exceed MaxDelete.
+// anything if candidates exceed MaxDelete. A dry run checks MaxDelete the
+// same way, then lists and counts what it would trash without trashing it.
 func (r *Runner) runDeletePass(ctx context.Context, st *runState) error {
 
-	if !r.delete || r.dryRun || isRunStopped(ctx, st) {
+	if !r.delete || isRunStopped(ctx, st) {
 		return nil
 	}
 
@@ -42,6 +43,12 @@ func (r *Runner) runDeletePass(ctx context.Context, st *runState) error {
 		return err
 	}
 
+	if r.dryRun {
+		r.reportDryRunDeletes(ctx, st, candidates)
+
+		return nil
+	}
+
 	trasher, ok := r.backend.(TrashBackendInterface)
 	if !ok {
 		return nil
@@ -50,6 +57,25 @@ func (r *Runner) runDeletePass(ctx context.Context, st *runState) error {
 	r.trashAllCandidates(ctx, st, trasher, candidates)
 
 	return nil
+}
+
+// reportDryRunDeletes logs each item a real run would trash, in the order
+// it would trash them, and counts them as trashed for the dry run's
+// summary, the way a dry run counts the files it would upload.
+func (r *Runner) reportDryRunDeletes(ctx context.Context, st *runState, candidates []store.Entry) {
+
+	sortDeleteCandidates(candidates)
+
+	for i := range candidates {
+		r.logger.InfoContext(
+			ctx,
+			"dry run selected for trash",
+			slog.String(logKeyPath, entryRelPath(&candidates[i])),
+			slog.String(logKeyNodeID, candidates[i].Record.NodeID),
+		)
+	}
+
+	st.trashed.Add(int64(len(candidates)))
 }
 
 // checkMaxDelete aborts before trashing anything when count exceeds MaxDelete.
