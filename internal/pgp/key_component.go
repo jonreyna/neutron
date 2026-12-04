@@ -2,6 +2,7 @@ package pgp
 
 import (
 	"bytes"
+	"crypto/rsa"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/jonreyna/neutron/internal/pgp/eddsa"
 	"github.com/jonreyna/neutron/internal/pgp/packet"
+	"github.com/jonreyna/neutron/internal/pgp/pkcs1"
 	"github.com/jonreyna/neutron/internal/pgp/x25519"
 )
 
@@ -176,6 +178,59 @@ func (c *KeyComponent) curve() string {
 	return string(m.OID)
 }
 
+// isRSA reports whether the component is a v4 RSA key (algorithm 1),
+// which this package decrypts and verifies with but never writes.
+func (c *KeyComponent) isRSA() bool {
+	return c.Public.Version == keyV4 && c.Public.Algorithm == packet.PublicKeyRSA
+}
+
+// canVerify reports whether the component's algorithm is one this package
+// verifies signatures from: EdDSALegacy over Ed25519Legacy, or RSA.
+func (c *KeyComponent) canVerify() bool { return c.canSign() || c.isRSA() }
+
+// rsaPublic returns the component's RSA public key.
+func (c *KeyComponent) rsaPublic() (*rsa.PublicKey, error) {
+
+	m, err := c.material()
+	if err != nil {
+		return nil, err
+	}
+
+	pub, err := pkcs1.ParsePublic(m.MPIs[0].Bytes, m.MPIs[1].Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("key %X: %w", c.fingerprint, err)
+	}
+
+	return pub, nil
+}
+
+// rsaPrivate returns the RSA private key of an unlocked RSA component.
+func (c *KeyComponent) rsaPrivate() (*rsa.PrivateKey, error) {
+
+	if c.decrypted == nil {
+		return nil, fmt.Errorf("key %X: %w", c.fingerprint, ErrLocked)
+	}
+
+	return c.rsaPrivateFrom(c.decrypted)
+}
+
+// rsaPrivateFrom returns the RSA private key that the secret fields hold
+// for this component's public key.
+func (c *KeyComponent) rsaPrivateFrom(fields []byte) (*rsa.PrivateKey, error) {
+
+	pub, err := c.rsaPublic()
+	if err != nil {
+		return nil, err
+	}
+
+	priv, err := pkcs1.ParsePrivate(pub, fields)
+	if err != nil {
+		return nil, fmt.Errorf("key %X secret: %w", c.fingerprint, err)
+	}
+
+	return priv, nil
+}
+
 // canSign reports whether the component's algorithm is one this package
 // signs and verifies with: v4 EdDSALegacy over Ed25519Legacy.
 func (c *KeyComponent) canSign() bool {
@@ -218,6 +273,12 @@ func (c *KeyComponent) secretScalar() ([]byte, error) {
 // key, for the algorithms this package uses, so a corrupt or swapped
 // secret key can't sign or decrypt as this one.
 func (c *KeyComponent) checkSecret(fields []byte) error {
+
+	if c.isRSA() {
+		_, err := c.rsaPrivateFrom(fields)
+
+		return err
+	}
 
 	var derive func([]byte) ([]byte, error)
 

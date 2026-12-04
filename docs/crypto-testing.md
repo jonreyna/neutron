@@ -32,6 +32,8 @@ break the mutation check uses for it. Test comments cite these row numbers
 | 16 | An unsupported algorithm or mode is mishandled instead of rejected | Wrong output | Treat OCB as GCM |
 | 17 | Integer overflow in length or size math | Corrupt packets; memory-safety bugs | Use `int32` for a length |
 | 18 | A move or rename re-encrypts the name, name hash or node passphrase wrongly | The node can't be read or resolved after a rename | Hash the new name with the old parent's hash key |
+| 19 | Node keys locked with a different S2K count than Proton's clients | Every new file and folder costs far more CPU | Set the S2K count back to 224 |
+| 20 | The RSA read path accepts what it should reject: a bad signature, a weak or malformed key, secret fields that don't match the public key, or a session key that fails to decrypt with a detailed error | Forged account key tokens; a padding oracle | Skip the RSA signature check |
 
 Row 12 is the dangerous one: only checks against code we didn't write can
 catch it. Those are the RFC 9580 vectors, the differential tests against
@@ -80,8 +82,39 @@ same bug: code that ignores the random reader it's given, for example.
 | 17 | `internal/pgp/packet/frame.go` `readBodyLength`: read the five-octet length through `int32` |
 | 18 | `internal/drive/nodes/store_move.go` `Move`: for a move across folders, hash the new name with the source parent's hash key |
 | 19 | `internal/pgp/lock_secret.go`: set `lockCount` back to 224, so node keys no longer match Proton's clients |
+| 20 | `internal/pgp/pkcs1/verify.go` `Verify`: ignore the result of `rsa.VerifyPKCS1v15`. The log lists the other RSA breaks run with it |
 
 ## Log
+
+### 2026-12-03: RSA account keys
+
+The real account's user key is RSA 2048 or larger, so `neutron` now
+decrypts and verifies with RSA (PKCS #1 v1.5), and never writes it. Row 20
+covers this read path. Each break below was run against the RSA branch with
+`go test ./internal/pgp/... ./internal/drive/account/...`, and every one
+failed the plain run, so the oracle run wasn't needed.
+
+Break **i** passed every test at first: no test gave an RSA component
+secret fields that didn't match its public key. Added
+`TestUnlockChecksRSASecret`, which stores another key's fields, or its own
+with one octet changed, unprotected under the primary key and expects
+`ErrMalformed`.
+
+| Break | Result | Tests that failed |
+|---|---|---|
+| a: `Verify` ignores the result of `rsa.VerifyPKCS1v15` | Caught | `TestVerify/changed_data`, `TestVerify/another_hash_named`, `ExampleVerify` |
+| b: `ParsePrivate` skips `Validate` | Caught | `TestParsePrivate/another_key's_fields`, `TestParsePrivate/d_plus_2` |
+| c: accept 1024-bit keys | Caught | `TestParsePublic/1024_bits`, `gnupg-decrypt-rsa1024` vector |
+| d: a session key that fails to decrypt returns a detailed error, not `ErrIntegrity` | Caught | `gnupg-decrypt-rsa2048-flipped-pkesk` vector |
+| e: verify every RSA signature as SHA-256 | Caught | `gnupg-detached-rsa-sha512` vector |
+| f: `Decrypt` doesn't pad the ciphertext to the modulus size | Caught | `TestDecrypt/longer_than_the_modulus` |
+| g: `Verify` doesn't pad the signature to the modulus size | Caught | `TestVerify/a_value_shorter_than_the_modulus,_as_an_MPI_drops_leading_zeros`, `TestVerify/longer_than_the_modulus` |
+| h: skip the check that u·p mod q is 1 | Caught | `TestParsePrivate/p_and_q_swapped` |
+| i: `checkSecret` accepts any RSA secret fields | Caught after adding a test | `TestUnlockChecksRSASecret`; before: nothing |
+
+The `pgp` harness's changed-data RSA vector doesn't catch break a on its
+own: the signature's 16-bit digest prefix already fails, before RSA runs.
+`TestVerify` calls `pkcs1.Verify` directly, so it does.
 
 ### 2026-12-03: `openpgp-v1.5`, writer format version 2
 

@@ -1,0 +1,13 @@
+{
+  "id": "gnupg-decrypt-rsa1024",
+  "source": "gpg (GnuPG) 2.4.9: gpg --rfc4880 --compress-algo none --encrypt to an RSA 1024 subkey",
+  "description": "Message to an RSA 1024 subkey, smaller than the 2,048 bits accepted",
+  "kind": "decrypt",
+  "inputs": {
+    "key": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQHYBGsR8NABBACuXnTnVweO78gMS7BpW5xhHzozXuqv2r6kqQGuwEthkjTwPGL0\nCFcoU4tImcXkJl99Y47U204AFIWABdrwUchd0XEARSKLKtVv+07cYaX/b7YhmoGi\n32slzpgkpI50s9qTKujAczcIm2eAH8R8b5AtKzz4DsP7IeYkSXWuIUTEQwARAQAB\nAAP+PCa5jVSodtag3B0ALlg8CgULvszviNqdCZCD1BTh7DbTrEwolqaJ6o9nbRQf\nACV8q3S8wREmR0DNDOz4Kg8MXz72tMMaTo4PlCidSj81rpIe5LjZJ2aLzH0C7Cf/\nXxP0GogdCzw9syImjFBe1eM9ZzqVX1IlMWgzleAX8OHt8oECAMhHm2fKQWvwFW7G\no0yrb56qCSWE4Hz7BX/BwVQNgso5SJTIZ2enNwQq45r/GERet7+x9xOZtxJ58TeS\nxtfoTf0CAN7hbOgLc4CXySdrkKEHFoW1Ddx2UyWG63yAC4CQzuiByLoYKDQ5lirI\n26uY7r5zeAwaM3GaMRD/J27ajvFSzz8B/3KGn8Beceap06JUKPYlhBq+SbpdXJQT\nbTWN88V4v1gJqe4kA1Quc28WTT3CfyQhpL5gFhw3O09zQdPCUImhNX+ZNbQiUlNB\nIDEwMjQgPHJzYTEwMjRAZXhhbXBsZS5pbnZhbGlkPojOBBMBCAA4FiEEjU/O9C0O\nyiHrZd2818oQuxnrf0EFAmsR8NACGwMFCwkIBwIGFQoJCAsCBBYCAwECHgECF4AA\nCgkQ18oQuxnrf0En8QP7B2DjqdbyOglSDcRQ5aDe/844ZgSnAIzjv9WRRnzzCepn\nbdlh7o73bMhf/uPkizHIddscnBcIqvpBp1xYg45lYC8AnrEaKbR0vt0kiHNvkJSG\nL8lVAzFhwPZI8xX60JSCwOqJtj7x+SfRHwMv4LnDhxj4bd4fQMY556EoWU1NOQSd\nAdgEaxHw1wEEAOzr4jPRubNakn3C/pE9VVivGUjJKwNv00E6jaw9btYQy9rSTYHk\n8JwfooZxO2ujk8tEkKMah2fWngQQN2SRR4Lv+qGoYLNZFuSG6+HJmnRq+ahG/j49\nn0U3IHu1Scs4mAQV7gHq6rurtQ+IKo+BjVDKOnceL6YJUT6UdtreMhyvABEBAAEA\nA/4+RCBHDi+H+53Uf5L4CO6NSDeU8YnkdVdIJWNmiR7AE9n/wJWuNcUmwwmr28aK\nG4uUOIjq1OYRXE5bMwfb3nK0bXmylZGDsj6nHVB/alpsDquLeEseFHDI9kwd8GdP\nUcCrkeMJfj5xLVcnNo2l89VUti0FY2gZBLkqABROWwrFgQIA9QCmySwys5+f0x3w\nnlILLKu8k3Vzf/vjBJ0aA9mxTCwS7aBCR6q3WgBvhkxZwxLsO7VFxq56BbJTfSVJ\nLMKSNwIA945e//YtmHhv7KVxx9oXikoz8BPQktmGAEKijCSZ95lIwGcGXc+pTS6r\n7oiIPcZ7sNuVNvZYaZubpRPDKrNtSQH/RFsetr2g5X/flRnfVT6hLbxYbYOb1q5l\nl5rkV8twD0AeQJURPgFNsGRxM3G86qIQGdvztgiEqf5dqjgr+Qs525triLYEGAEI\nACAWIQSNT870LQ7KIetl3bzXyhC7Get/QQUCaxHw1wIbDAAKCRDXyhC7Get/QXf2\nA/4wCyJhGPzhS9e97qVSeNY1LBhRq5FjPW78NylZNlFUt372h47nLDJsfwu7EH07\nvZ8fQp1ZZWTYh3nW2sx+Olr4bOpADzp2DnL1tjRmcRADqkFz6edZWp+KeSKObxeo\nczOg7FgzzPnS8M54iK2QLC0+kLNm0opRgVyEibfclzG53g==\n=yoyZ\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "armored": "-----BEGIN PGP MESSAGE-----\n\nhIwDHWPajN1kih4BBACvwGL0LD+zvRig4/MGnsKSpUl+Pz0hdoSjAQ0KcAiZGh5u\nl6nPlWiwKhv0zKq03muicV0RzGAiYi5v0tlGYF9zPuFEAigoMV6FRofk3rCZcjUE\nENp6p/+3X21+SgTor+jqx0mfYDcYg89mhSu3LKnqhpCY1G/E3tGk2eLSByT1I9I8\nAWl7WSyjViz9Y+IrgZCsZdfmOwUwETAZQk2GS0c/s3OO7Rzgmh5SylaXTQFPASUS\nXKRRqRdv39fHulGx\n=dRjq\n-----END PGP MESSAGE-----\n"
+  },
+  "expected": {
+    "error": "unsupported"
+  }
+}

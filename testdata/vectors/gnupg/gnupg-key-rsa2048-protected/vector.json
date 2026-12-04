@@ -1,0 +1,31 @@
+{
+  "id": "gnupg-key-rsa2048-protected",
+  "source": "gpg (GnuPG) 2.4.9: gpg --quick-gen-key rsa2048 with --passphrase, gpg --quick-add-key rsa2048 encr, exported with --export-secret-keys; facts from sq 1.4.1 (sq inspect)",
+  "description": "Throwaway v4 RSA 2048 key with an RSA encryption subkey, protected by GnuPG with a passphrase, the shape of an older Proton account key",
+  "kind": "key",
+  "inputs": {
+    "key": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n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\n=4qQS\n-----END PGP PRIVATE KEY BLOCK-----\n",
+    "passphrase": "throwaway passphrase"
+  },
+  "expected": {
+    "primary": {
+      "fingerprint": "95C8E08A0AC14E343905D70D32B99CDCA45C585F",
+      "algorithm": 1,
+      "flags": 3,
+      "version": 4,
+      "valid": true
+    },
+    "subkeys": [
+      {
+        "fingerprint": "E4C26EB9AC3702E249432363E4FC5B6D85BAA26B",
+        "algorithm": 1,
+        "flags": 12,
+        "version": 4,
+        "valid": true
+      }
+    ],
+    "user_ids": [
+      "RSA 2048 <rsa2048@example.invalid>"
+    ]
+  }
+}
