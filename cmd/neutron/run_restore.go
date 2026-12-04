@@ -20,6 +20,10 @@ import (
 	"github.com/jonreyna/neutron/internal/profile"
 )
 
+// defaultRestoreFileWorkers is how many files restore downloads at once
+// unless --concurrency-files says otherwise.
+const defaultRestoreFileWorkers = 12
+
 // errInvalidRestoreFlag reports a missing or invalid flag on "neutron restore".
 var errInvalidRestoreFlag = errors.New("invalid restore flag")
 
@@ -46,7 +50,7 @@ func parseRestoreFlags(args []string, stderr io.Writer) (restoreOptions, error) 
 	opts := restoreOptions{
 		profile:            profile.DefaultName,
 		concurrencyFolders: pipeline.DefaultFolderWorkers,
-		concurrencyFiles:   pipeline.DefaultFileWorkers,
+		concurrencyFiles:   defaultRestoreFileWorkers,
 	}
 
 	fs := flag.NewFlagSet("restore", flag.ContinueOnError)

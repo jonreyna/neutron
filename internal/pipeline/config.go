@@ -26,7 +26,7 @@ type Config struct {
 	// Defaults to DefaultFolderWorkers (8).
 	FolderWorkers int
 	// FileWorkers caps concurrent file send/upload workers.
-	// Defaults to DefaultFileWorkers (12).
+	// Defaults to DefaultFileWorkers (32).
 	FileWorkers int
 	// PrepareWorkers caps concurrent small-file prepare workers.
 	// Defaults to FileWorkers.

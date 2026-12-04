@@ -64,8 +64,10 @@ type Runner struct {
 const (
 	// DefaultFolderWorkers is the default folder worker concurrency.
 	DefaultFolderWorkers = 8
-	// DefaultFileWorkers is the default file upload worker concurrency.
-	DefaultFileWorkers = 12
+	// DefaultFileWorkers is the default file upload worker concurrency. On a
+	// paid account 32 workers uploaded small files about twice as fast as
+	// 12, and 64 drew enough rate limiting to be slower than 32.
+	DefaultFileWorkers = 32
 	// DefaultMaxBufferBytes is the default 256 MiB in-flight byte budget.
 	DefaultMaxBufferBytes int64 = 256 << 20
 	// DefaultMaxRetries is the default transient retry cap per item.

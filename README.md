@@ -48,9 +48,9 @@ at a time:
 | Peak memory | **42 to 101 MiB** | 171 to 406 MiB | about 4× less |
 | CPU for the 5,200-file upload | **24 s** | 65 s | 2.6× less |
 
-With its default 12 file workers neutron took 12m 28s, a little slower than the
-CLI. 32 workers suit a paid account: it reached 932 files a minute, where the
-free account's limit kept 32 workers to 453. Both downloads matched the source
+With 12 file workers neutron took 12m 28s, a little slower than the CLI, so it
+now uses 32 by default: they reached 932 files a minute, where the free
+account's limit kept 32 workers to 453. Both downloads matched the source
 byte for byte. [BENCHMARKS.md](BENCHMARKS.md) has the setup, every run, the
 earlier benchmarks on a free account, and the watch soak.
 

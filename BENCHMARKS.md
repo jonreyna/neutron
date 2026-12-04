@@ -17,12 +17,12 @@ The same tests as the first benchmark, run on my own Proton account (the paid Vi
 
 | Tool | Settings | Time | Files a minute | `429`s | Peak RSS | CPU (user) |
 |---|---|---|---|---|---|---|
-| neutron | default (12 file workers) | 12m 28s | 417 | 0 | 71 MiB | 24.5 s |
+| neutron | 12 file workers, the default then | 12m 28s | 417 | 0 | 71 MiB | 24.5 s |
 | neutron | `--concurrency-files 32` | **5m 35s** | **932** | 10 | 85 MiB | 23.6 s |
 | neutron | `--concurrency-files 64` | 9m 48s | 531 | 13 | 101 MiB | 24.6 s |
 | official CLI | defaults | 10m 48s | 482 | not reported | 335 MiB | 64.8 s |
 
-The paid account's limit is higher. With 32 file workers neutron uploaded 932 files a minute, about twice the 453 that 32 workers reached on the throwaway account. 64 workers drew more `429`s, and backing off from them made the run slower than with 32. The official CLI finished this time, a little faster than neutron's default and at half the speed of 32 workers. It used four to five times the memory and 2.6 times the CPU of either neutron run.
+The paid account's limit is higher. With 32 file workers neutron uploaded 932 files a minute, about twice the 453 that 32 workers reached on the throwaway account. 64 workers drew more `429`s, and backing off from them made the run slower than with 32. The official CLI finished this time, a little faster than neutron with 12 workers and at half the speed of 32 workers. It used four to five times the memory and 2.6 times the CPU of either neutron run.
 
 ### Run again with nothing changed
 
@@ -53,17 +53,17 @@ Both downloads matched the sample byte for byte (`diff -r`).
 
 `neutron watch` ran on a 289-file fixture while the soak script made 330 random changes in 15 minutes (the same mix as the first soak). Peak RSS was 62 MiB, and CPU about 1 s.
 
-One delete didn't reach Drive. A file deleted 20 seconds after its folder was renamed stayed in Drive and in the manifest store. `sync --dry-run --delete` didn't show it, because a dry run skips the delete pass altogether. A real `sync --delete` trashed it, and `watch` would have caught it at its next full reconcile (every 6 hours by default). Both bugs are open.
+One delete didn't reach Drive. A file deleted 20 seconds after its folder was renamed stayed in Drive and in the manifest store. `sync --dry-run --delete` didn't show it, because a dry run skips the delete pass altogether. A real `sync --delete` trashed it, and `watch` would have caught it at its next full reconcile (every 6 hours by default). Both are fixed: the dry run in jonreyna/neutron#40 and the missed delete in jonreyna/neutron#41, where a folder created just before its parent was renamed never got a watch.
 
 ### Against the targets
 
 | Target | Result |
 |---|---|
 | At least 200 folder creates a minute | Met: 1,277. |
-| At least 25 small-file uploads a minute | Met: 417 with default settings, 932 with 32 file workers. |
+| At least 25 small-file uploads a minute | Met: 417 with 12 file workers, 932 with 32, the default now. |
 | At least 5× the official CLI | Met for folders (5.8×) and for a run with nothing changed (more than 450×). Not met for a first upload of small files: 1.9× with 32 workers. Downloads are 2.8×. |
 | Peak RSS under 400 MiB | Met: 101 MiB at most. |
-| No sustained `429`s and no CAPTCHA | Met: none with default settings. The browser sign-in avoided the CAPTCHA that password sign-in got. |
+| No sustained `429`s and no CAPTCHA | Met: none with 12 file workers, and 10 brief ones with 32. The browser sign-in avoided the CAPTCHA that password sign-in got. |
 | A re-run with nothing changed finishes in minutes | Met: 5.8 s. |
 
 ## 2026-12-03: node keys locked like Proton's clients
@@ -97,7 +97,7 @@ The sample is 5,200 files in 429 folders (54.5 MiB), copied from `/usr/include` 
 
 | Tool | Settings | Done | Time | Files a minute | `429`s | Peak RSS | CPU (user) |
 |---|---|---|---|---|---|---|---|
-| neutron | default (12 file workers) | 5,200 files, 428 folders | 12m 17s | 423 | 0 | 71 MiB | 431 s |
+| neutron | 12 file workers, the default then | 5,200 files, 428 folders | 12m 17s | 423 | 0 | 71 MiB | 431 s |
 | neutron | `--concurrency-files 32` | 5,200 files, 428 folders | 11m 29s | 453 | 16 | 84 MiB | 444 s |
 | official CLI | stopped at 10 minutes | 4,052 files, 391 folders | 10m 00s | 405 | not reported | 321 MiB | 50 s |
 
@@ -130,10 +130,10 @@ A second `neutron sync` of the 5,200-file sample took 7.0 s. Comparing the tree 
 | Target | Result |
 |---|---|
 | At least 200 folder creates a minute | Met: 1,557. |
-| At least 25 small-file uploads a minute | Met: 423 with default settings. |
+| At least 25 small-file uploads a minute | Met: 423 with 12 file workers. |
 | At least 5× the official CLI | Met for folders (8.5×). Not met for small files on this sample: the CLI reached 405 files a minute in its first 10 minutes. Both are close to the account's limit, since 32 file workers drew `429`s at 453 a minute. The CLI's slowdown in the earlier home-directory attempt (about 5 files a minute) came on a much larger tree, and this sample doesn't reproduce it. |
 | Peak RSS under 400 MiB | Met at this size: 84 MiB at most. Not yet measured on a tree with millions of files. |
-| No sustained `429`s and no CAPTCHA | Met: none with default settings, and 16 brief ones with 32 file workers. |
+| No sustained `429`s and no CAPTCHA | Met: none with 12 file workers, and 16 brief ones with 32. |
 | A re-run with nothing changed finishes in minutes | Met: 7 s. |
 
 ### Open questions
