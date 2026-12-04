@@ -720,6 +720,17 @@ func TestPrepareMemoryTracksFileSize(t *testing.T) {
 	fx := newTestFixture(t)
 	up := fx.newUploader(t, &upload.Config{})
 
+	// One unmeasured Prepare first pays the process's one-time costs, so
+	// the cases measure only what a file holds. The biggest is the mime
+	// package loading the system's mime.types on its first lookup (about
+	// 480 KiB); encoding/json's per-type caches and the fake server's
+	// first connection add the rest. Without it, whichever case runs first
+	// in the process fails, which shuffled test order made intermittent.
+	warmUp, _ := writeTestFile(t, kib, time.Time{})
+	if _, err := up.Prepare(t.Context(), fx.rootID, "warm-up.txt", warmUp, nil); err != nil {
+		t.Fatalf("warm-up Prepare: %v", err)
+	}
+
 	tests := []struct {
 		name string
 		size int
