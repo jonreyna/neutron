@@ -483,6 +483,51 @@ func TestUploadConflictNeverOverwrites(t *testing.T) {
 	}
 }
 
+// TestUploadRecordsMIMEType checks the media type Proton stores for a new
+// file: the one in [upload.Options], or else the one its name shows, so the
+// web app can preview it.
+func TestUploadRecordsMIMEType(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		fileName string
+		size     int
+		options  *upload.Options
+		want     string
+	}{
+		{name: "small file by extension", fileName: "report.pdf", size: kib, want: "application/pdf"},
+		{name: "streamed file by extension", fileName: "photo.png", size: 6 * mib, want: "image/png"},
+		{name: "options win", fileName: "notes.pdf", size: kib, options: &upload.Options{MIMEType: "text/markdown"}, want: "text/markdown"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx := newTestFixture(t)
+			up := fx.newUploader(t, &upload.Config{})
+			f, _ := writeTestFile(t, tc.size, time.Time{})
+
+			res, err := up.Upload(t.Context(), fx.rootID, tc.fileName, f, tc.options)
+			if err != nil {
+				t.Fatalf("Upload: %v", err)
+			}
+
+			entry, err := fx.newStore(t, fx.client).GetEntry(t.Context(), res.Node.ID)
+			if err != nil {
+				t.Fatalf("GetEntry: %v", err)
+			}
+
+			if entry.Node.MIMEType != tc.want {
+				t.Errorf("MIMEType = %q, want %q", entry.Node.MIMEType, tc.want)
+			}
+		})
+	}
+}
+
 // TestUploadLeftoverDraft leaves a draft behind (a block POST fails and so
 // does its rollback) and checks that the same ClientUID deletes it and
 // retries, while another ClientUID gets the conflict.

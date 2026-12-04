@@ -22,7 +22,7 @@ func (c *Client) uploadStream(
 	snap fileSnapshot,
 ) (Result, error) {
 
-	nf, err := c.newFileFor(ctx, parentID, name, o, snap.size)
+	nf, err := c.newFileFor(ctx, parentID, name, f, o, snap.size)
 	if err != nil {
 		return Result{}, err
 	}
