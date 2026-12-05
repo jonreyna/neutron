@@ -1,0 +1,14 @@
+[Unit]
+Description=Official-CLI spot check for neutron (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Point WorkingDirectory at your neutron clone if it is not under ~/src/jonreyna/neutron.
+WorkingDirectory=%h/src/jonreyna/neutron
+Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NEUTRON_SPOTCHECK_PROFILE=%i
+EnvironmentFile=-%h/.config/neutron/spotcheck-%i.env
+ExecStart=/usr/bin/env go test -tags=live_proton -count=1 -v -run ^TestSpotCheck$ ./internal/pipeline
+NoNewPrivileges=true

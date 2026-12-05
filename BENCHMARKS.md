@@ -49,6 +49,16 @@ neutron compares the tree with its manifest store, so it uploaded nothing and fi
 
 Both downloads matched the sample byte for byte (`diff -r`).
 
+Later the same day, after sizing `restore`'s pace gate to match `--concurrency-files` (built from 050d9db), `restore` was measured at 12, 32, and 64 file workers (8 folder workers) against a fresh upload of the same 5,200 files from `/usr/include` (59.1 MiB in 356 folders):
+
+| Settings | Time | Files a minute | Peak RSS | CPU (user) |
+|---|---|---|---|---|
+| 12 file workers (default) | 3m 07s | 1,664 | 51.1 MiB | 20.5 s |
+| `--concurrency-files 32` (run 1 / run 2) | 4m 20s / 3m 09s | 1,200 / 1,651 | 187.9 / 52.9 MiB | 22.5 / 22.1 s |
+| `--concurrency-files 64` (run 1 / run 2) | **1m 52s / 2m 18s** | **2,793 / 2,264** | 54.9 MiB (run 2) | 21.1 / 43.3 s |
+
+Every restore matched the source byte for byte (`diff -rq`). 32 file workers didn't beat 12, while 64 reached 2,264 to 2,793 files a minute (6.2× to 7.7× the official CLI) at about 55 MiB RSS. `restore` keeps 12 file workers as the safe default for both free and paid accounts, and `--concurrency-files 64` is available when restoring a large tree on a paid account.
+
 ### Watch soak
 
 `neutron watch` ran on a 289-file fixture while the soak script made 330 random changes in 15 minutes (the same mix as the first soak). Peak RSS was 62 MiB, and CPU about 1 s.

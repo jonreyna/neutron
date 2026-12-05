@@ -87,6 +87,7 @@ func TestRunCommandHelpExitsZero(t *testing.T) {
 		{name: "verify", args: []string{"verify", "-h"}, wantUsage: "Usage of verify"},
 		{name: "repair", args: []string{"repair", "-h"}, wantUsage: "Usage of repair"},
 		{name: "manifest", args: []string{"manifest", "-h"}, wantUsage: "Usage of manifest"},
+		{name: "version", args: []string{"version", "-h"}, wantUsage: "Usage of version"},
 	}
 
 	for _, tc := range tests {
@@ -103,6 +104,64 @@ func TestRunCommandHelpExitsZero(t *testing.T) {
 
 			if !strings.Contains(stderr.String(), tc.wantUsage) {
 				t.Fatalf("stderr = %q, want it to contain %q", stderr.String(), tc.wantUsage)
+			}
+		})
+	}
+}
+
+// TestRunVersion checks that "neutron version" prints the build version,
+// x-pm-appversion header, crypto writer format, and Go toolchain, and
+// rejects unexpected positional arguments.
+func TestRunVersion(t *testing.T) {
+
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		args      []string
+		wantErr   error
+		wantCode  int
+		wantLines []string
+	}{
+		{
+			name: "prints version details",
+			args: []string{"version"},
+			wantLines: []string{
+				"neutron@",
+				"app-version: external-drive-jonreyna_neutron@",
+				"crypto-model: openpgp-v1.5 (writer format 2)",
+				"go: go",
+			},
+		},
+		{
+			name:     "rejects unexpected argument",
+			args:     []string{"version", "extra"},
+			wantErr:  errUnexpectedArgument,
+			wantCode: exitUsage,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			var stdout, stderr bytes.Buffer
+
+			err := run(t.Context(), tc.args, &process{stdout: &stdout, stderr: &stderr})
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("run(%q) error = %v, want %v", tc.args, err, tc.wantErr)
+			}
+
+			if code := exitCodeOf(err); code != tc.wantCode {
+				t.Fatalf("exitCodeOf() = %d, want %d", code, tc.wantCode)
+			}
+
+			got := stdout.String()
+			for _, want := range tc.wantLines {
+				if !strings.Contains(got, want) {
+					t.Errorf("version stdout missing %q:\n%s", want, got)
+				}
 			}
 		})
 	}
