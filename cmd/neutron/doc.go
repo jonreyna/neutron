@@ -55,9 +55,11 @@
 // --concurrency-files at once (default 32), and with --delete
 // moves items deleted locally to Drive's trash (at most --max-delete).
 // --dry-run reports what it would do, with --delete listing each item it
-// would trash and stopping at --max-delete as a real run would. A run
-// that finishes uploads a
-// snapshot of the manifest store to Drive for restore --state.
+// would trash and stopping at --max-delete as a real run would. A run that
+// finishes uploads a snapshot of the manifest store to Drive for
+// restore --state. When neutron's state directory sits inside DIR (for
+// example --source ~ with ~/.local/state/neutron), it is excluded
+// automatically.
 //
 // watch runs an initial reconcile, then keeps the folder in sync from
 // inotify events, with the same flags as sync plus --quiet-period,
@@ -66,8 +68,10 @@
 //	neutron watch --source DIR --dest /my-files/DIR [--profile NAME] [flags]
 //
 // A rename or move inside DIR moves the Drive node without uploading it
-// again. Warnings go to stderr, which the systemd unit in contrib/systemd
-// sends to the journal. status prints what a running watch is doing:
+// again. Each reconcile and a clean stop upload a snapshot of the manifest
+// store to Drive. Warnings go to stderr, which the systemd unit in
+// contrib/systemd sends to the journal. status prints what a running watch
+// is doing:
 //
 //	neutron status [--profile NAME]
 //

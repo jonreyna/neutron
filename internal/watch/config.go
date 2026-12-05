@@ -1,6 +1,7 @@
 package watch
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
@@ -73,4 +74,8 @@ type Config struct {
 	// OnReady is optionally invoked once the initial sync finishes and
 	// inotify watches are armed.
 	OnReady func()
+	// OnReconcile is optionally invoked after each reconcile pass finishes
+	// and the manifest store has been flushed (for example to upload a
+	// remote state snapshot).
+	OnReconcile func(ctx context.Context) error
 }

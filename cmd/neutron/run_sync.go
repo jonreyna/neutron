@@ -69,7 +69,7 @@ func runSync(ctx context.Context, args []string, proc *process) error {
 		return errorUsage(valErr)
 	}
 
-	matcher, err := buildExcludeMatcher(&opts)
+	matcher, err := buildExcludeMatcher(&opts, prof.StateDir)
 	if err != nil {
 		return errorUsage(err)
 	}
@@ -264,8 +264,22 @@ func validateSyncNumericBounds(opts *syncOptions) error {
 	return nil
 }
 
-// validateSyncSource ensures --source is an existing directory that does not
-// contain the profile's state directory.
+// stateDirRoot returns the neutron state root shared across profiles (the
+// parent of absState when named "neutron"), or absState itself.
+func stateDirRoot(absState string) string {
+
+	parent := filepath.Dir(absState)
+	if filepath.Base(parent) == "neutron" {
+		return parent
+	}
+
+	return absState
+}
+
+// validateSyncSource ensures --source is an existing directory and does not
+// sit inside neutron's state directory. When the state directory sits inside
+// --source (for example --source ~ with ~/.local/state/neutron), it is
+// excluded automatically rather than rejected.
 func validateSyncSource(opts *syncOptions, stateDir string) error {
 
 	if strings.TrimSpace(opts.source) == "" {
@@ -283,8 +297,16 @@ func validateSyncSource(opts *syncOptions, stateDir string) error {
 	}
 
 	absState, err := filepath.Abs(stateDir)
-	if err == nil && isSameOrInside(absState, absSource) {
-		return fmt.Errorf("%w: state directory %q must be outside --source %q", errInvalidSyncFlag, absState, absSource)
+	if err == nil {
+		stateRoot := stateDirRoot(absState)
+		if isSameOrInside(absSource, stateRoot) {
+			return fmt.Errorf(
+				"%w: --source %q must be outside state directory %q",
+				errInvalidSyncFlag,
+				absSource,
+				stateRoot,
+			)
+		}
 	}
 
 	opts.source = absSource
@@ -333,11 +355,15 @@ func validateSyncPolicies(opts *syncOptions) error {
 	return nil
 }
 
-// buildExcludeMatcher compiles reserved exclusions plus --exclude-from and
-// --exclude patterns.
-func buildExcludeMatcher(opts *syncOptions) (*filter.Matcher, error) {
+// buildExcludeMatcher compiles reserved exclusions, an automatic state-dir
+// exclusion when neutron's state sits inside --source, and user patterns.
+func buildExcludeMatcher(opts *syncOptions, stateDir string) (*filter.Matcher, error) {
 
 	patterns := []string{stateSnapshotDirName + "/"}
+	if statePat := stateDirExcludePattern(opts.source, stateDir); statePat != "" {
+		patterns = append(patterns, statePat)
+	}
+
 	if opts.excludeFrom != "" {
 		filePats, err := filter.ParseExcludeFile(opts.excludeFrom)
 		if err != nil {
@@ -355,6 +381,51 @@ func buildExcludeMatcher(opts *syncOptions) (*filter.Matcher, error) {
 	}
 
 	return matcher, nil
+}
+
+// stateDirExcludePattern returns an anchored directory exclude pattern when
+// neutron's state root sits strictly inside sourceDir (for example
+// "/.local/state/neutron/" when --source is ~), or "" otherwise.
+func stateDirExcludePattern(sourceDir, stateDir string) string {
+
+	absSource, err := filepath.Abs(sourceDir)
+	if err != nil {
+		return ""
+	}
+
+	absState, err := filepath.Abs(stateDir)
+	if err != nil {
+		return ""
+	}
+
+	stateRoot := stateDirRoot(absState)
+	if !isSameOrInside(stateRoot, absSource) || stateRoot == absSource {
+		return ""
+	}
+
+	rel, err := filepath.Rel(absSource, stateRoot)
+	if err != nil || rel == "." {
+		return ""
+	}
+
+	return "/" + escapeExcludePath(filepath.ToSlash(rel)) + "/"
+}
+
+// escapeExcludePath escapes [path.Match] metacharacters in a slash-separated
+// relative path so a literal directory path is matched verbatim.
+func escapeExcludePath(rel string) string {
+
+	var b strings.Builder
+	b.Grow(len(rel))
+	for _, r := range rel {
+		if strings.ContainsRune(`\*?[`, r) {
+			b.WriteByte('\\')
+		}
+
+		b.WriteRune(r)
+	}
+
+	return b.String()
 }
 
 // executeSyncRun opens the session, Drive client, manifest store, optional

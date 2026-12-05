@@ -68,9 +68,40 @@ func (d *Daemon) runReconcile(ctx context.Context) error {
 	}
 
 	d.destRootID = rootNode.ID
+	if err := d.finishReconcile(ctx); err != nil {
+		return err
+	}
+
 	d.status.Reconciles++
 	d.status.LastReconcile = time.Now().UTC()
 	d.syncStatusFromState(ctx, d.status.State)
+
+	return nil
+}
+
+// finishReconcile flushes the manifest store and runs any OnReconcile hook.
+// Cancellation and fatal watch errors stop the daemon; transient failures
+// are logged so watching continues.
+func (d *Daemon) finishReconcile(ctx context.Context) error {
+
+	if d.cfg.OnReconcile == nil {
+		return nil
+	}
+
+	if err := d.cfg.Store.Flush(); err != nil {
+		return fmt.Errorf("flush store after reconcile: %w", err)
+	}
+
+	err := d.cfg.OnReconcile(ctx)
+	if err == nil {
+		return nil
+	}
+
+	if errors.Is(err, context.Canceled) || isFatalWatchErr(err) {
+		return fmt.Errorf("run reconcile hook: %w", err)
+	}
+
+	d.logger.WarnContext(ctx, "failed to run reconcile hook", slog.String(logKeyError, err.Error()))
 
 	return nil
 }
