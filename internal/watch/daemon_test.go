@@ -7,15 +7,20 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jonreyna/neutron/internal/drive/api"
 	"github.com/jonreyna/neutron/internal/drive/nodes"
 	"github.com/jonreyna/neutron/internal/inotify"
 	"github.com/jonreyna/neutron/internal/store"
 	"github.com/jonreyna/neutron/internal/testutil"
 	"github.com/jonreyna/neutron/internal/watch"
 )
+
+// errTransientSnapshot simulates a temporary snapshot upload error.
+var errTransientSnapshot = errors.New("transient snapshot")
 
 // TestWatchEditorSaveBurstAndExcludes verifies editor atomic-save bursts
 // coalesce into a single upload and excluded/editor temp files never upload.
@@ -975,5 +980,72 @@ func TestWatchLowMaxWatchesReportsUnwatchedAndReconciles(t *testing.T) {
 
 	if err := wait(); err != nil {
 		t.Fatalf("wait: %v", err)
+	}
+}
+
+// TestWatchOnReconcileHook verifies OnReconcile runs on initial and periodic
+// reconciles, continues watching on transient errors, and stops on fatal
+// watch errors.
+func TestWatchOnReconcileHook(t *testing.T) {
+
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		hookErr   error
+		wantFatal bool
+	}{
+		{name: "succeeds on initial and periodic reconcile"},
+		{name: "transient error logs and keeps watching", hookErr: errTransientSnapshot},
+		{name: "fatal quota error stops daemon", hookErr: api.ErrQuotaExceeded, wantFatal: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			fx, _ := newWatchFixture(t, nil)
+			var calls atomic.Int32
+			cfg := &watch.Config{
+				Profile:        "reconcile-hook",
+				Source:         fx.sourceDir,
+				Dest:           "/my-files/watch-hook",
+				StateDir:       fx.stateDir,
+				Store:          fx.manifest,
+				Backend:        fx.backend,
+				QuietPeriod:    100 * time.Millisecond,
+				MaxDelay:       time.Second,
+				RemotePoll:     time.Hour,
+				ReconcileEvery: 150 * time.Millisecond,
+				OnReconcile: func(context.Context) error {
+					calls.Add(1)
+					return tc.hookErr
+				},
+			}
+
+			if tc.wantFatal {
+				d, err := watch.New(cfg)
+				if err != nil {
+					t.Fatalf("watch.New: %v", err)
+				}
+
+				runErr := d.Run(t.Context())
+				if !errors.Is(runErr, tc.hookErr) {
+					t.Fatalf("Run err = %v, want %v", runErr, tc.hookErr)
+				}
+
+				return
+			}
+
+			_, wait := startDaemon(t, cfg)
+			waitUntil(t, "OnReconcile called at least twice", func() bool {
+				return calls.Load() >= 2
+			})
+
+			if err := wait(); err != nil {
+				t.Fatalf("wait: %v", err)
+			}
+		})
 	}
 }

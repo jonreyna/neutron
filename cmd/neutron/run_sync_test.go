@@ -12,6 +12,7 @@ import (
 	"github.com/jonreyna/neutron/internal/drive/account"
 	"github.com/jonreyna/neutron/internal/drive/api"
 	"github.com/jonreyna/neutron/internal/drive/drivetest"
+	"github.com/jonreyna/neutron/internal/filter"
 	"github.com/jonreyna/neutron/internal/profile"
 )
 
@@ -217,7 +218,8 @@ func TestSyncFlagValidationAndExitCodes(t *testing.T) {
 		{name: "bad on-conflict", args: []string{"sync", "--profile", "cli", "--source", fx.sourceDir, "--dest", "/my-files/a", "--on-conflict", "delete"}},
 		{name: "zero concurrency", args: []string{"sync", "--profile", "cli", "--source", fx.sourceDir, "--dest", "/my-files/a", "--concurrency-files", "0"}},
 		{name: "bad exclude pattern", args: []string{"sync", "--profile", "cli", "--source", fx.sourceDir, "--dest", "/my-files/a", "--exclude", "[unclosed"}},
-		{name: "state dir inside source", args: []string{"sync", "--profile", "cli", "--source", fx.env["XDG_STATE_HOME"], "--dest", "/my-files/a"}},
+		{name: "source equals state dir", args: []string{"sync", "--profile", "cli", "--source", fx.prof.StateDir, "--dest", "/my-files/a"}},
+		{name: "source equals neutron state root", args: []string{"sync", "--profile", "cli", "--source", filepath.Dir(fx.prof.StateDir), "--dest", "/my-files/a"}},
 	}
 
 	for _, tc := range usageCases {
@@ -320,5 +322,139 @@ func TestSyncFlagValidationAndExitCodes(t *testing.T) {
 	)
 	if err == nil || code != exitHumanVerification {
 		t.Fatalf("captcha sync = (%v, code %d), want exitHumanVerification (%d)", err, code, exitHumanVerification)
+	}
+}
+
+// TestStateDirExcludePattern checks automatic state-root exclusion patterns
+// when neutron's state directory sits inside --source, outside it, or under
+// a path containing glob metacharacters.
+func TestStateDirExcludePattern(t *testing.T) {
+
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		source   string
+		stateDir string
+		want     string
+	}{
+		{
+			name:     "home directory with XDG default state",
+			source:   "/home/monk",
+			stateDir: "/home/monk/.local/state/neutron/default",
+			want:     "/.local/state/neutron/",
+		},
+		{
+			name:     "XDG_STATE_HOME as source excludes neutron root",
+			source:   "/home/monk/.local/state",
+			stateDir: "/home/monk/.local/state/neutron/default",
+			want:     "/neutron/",
+		},
+		{
+			name:     "state outside source needs no pattern",
+			source:   "/home/monk/Documents",
+			stateDir: "/home/monk/.local/state/neutron/default",
+			want:     "",
+		},
+		{
+			name:     "glob metacharacters in relative path are escaped",
+			source:   "/tmp/home",
+			stateDir: "/tmp/home/a[1]*?/neutron/default",
+			want:     `/a\[1]\*\?/neutron/`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+
+			t.Parallel()
+
+			got := stateDirExcludePattern(tc.source, tc.stateDir)
+			if got != tc.want {
+				t.Fatalf("stateDirExcludePattern(%q, %q) = %q, want %q", tc.source, tc.stateDir, got, tc.want)
+			}
+
+			if got != "" {
+				m, err := filter.NewMatcher([]string{got})
+				if err != nil {
+					t.Fatalf("NewMatcher(%q): %v", got, err)
+				}
+
+				rel, err := filepath.Rel(tc.source, filepath.Dir(tc.stateDir))
+				if err != nil {
+					t.Fatalf("filepath.Rel: %v", err)
+				}
+
+				if _, excluded := m.MatchDir(filepath.ToSlash(rel)); !excluded {
+					t.Fatalf("pattern %q did not match %q", got, rel)
+				}
+			}
+		})
+	}
+}
+
+// TestSyncAutoExcludesStateDirInsideSource verifies backing up a home-like
+// source directory that contains $XDG_STATE_HOME/neutron succeeds and never
+// uploads session or manifest files from any profile.
+func TestSyncAutoExcludesStateDirInsideSource(t *testing.T) {
+
+	t.Parallel()
+
+	fx := newSyncCLIFixture(t)
+	homeDir := t.TempDir()
+	xdgState := filepath.Join(homeDir, ".local", "state")
+	fx.env["HOME"] = homeDir
+	fx.env["XDG_STATE_HOME"] = xdgState
+
+	sess, err := fx.prof.ReadSession(t.Context())
+	if err != nil {
+		t.Fatalf("ReadSession: %v", err)
+	}
+
+	homeProf, err := profile.New("default", func(k string) string { return fx.env[k] })
+	if err != nil {
+		t.Fatalf("profile.New(default): %v", err)
+	}
+
+	if err = homeProf.WriteSession(t.Context(), sess); err != nil {
+		t.Fatalf("WriteSession(default): %v", err)
+	}
+
+	otherDir := filepath.Join(xdgState, "neutron", "other")
+	if err = os.MkdirAll(otherDir, 0o700); err != nil {
+		t.Fatalf("MkdirAll(other): %v", err)
+	}
+
+	if err = os.WriteFile(filepath.Join(otherDir, "session.json"), []byte(`{"secret":"never"}`), 0o600); err != nil {
+		t.Fatalf("WriteFile(other session): %v", err)
+	}
+
+	if err = os.WriteFile(filepath.Join(homeDir, "readme.txt"), []byte("keep me"), 0o600); err != nil {
+		t.Fatalf("WriteFile(readme.txt): %v", err)
+	}
+
+	stdout, code, runErr := fx.run(
+		t.Context(),
+		"sync",
+		"--profile", "default",
+		"--source", homeDir,
+		"--dest", "/my-files/home",
+		"--api-url", fx.srv.URL(),
+	)
+	if runErr != nil || code != 0 {
+		t.Fatalf("home sync = (%v, code %d), want (nil, 0)", runErr, code)
+	}
+
+	if !strings.Contains(stdout, "uploaded 1 files") {
+		t.Fatalf("expected exactly 1 uploaded file, got stdout: %q", stdout)
+	}
+
+	dumpOut, dumpCode, dumpErr := fx.run(t.Context(), "manifest", "dump", "--profile", "default")
+	if dumpErr != nil || dumpCode != 0 {
+		t.Fatalf("manifest dump = (%v, code %d), want (nil, 0)", dumpErr, dumpCode)
+	}
+
+	if strings.Contains(dumpOut, "session.json") || strings.Contains(dumpOut, ".local/state/neutron") {
+		t.Fatalf("state files leaked into manifest:\n%s", dumpOut)
 	}
 }

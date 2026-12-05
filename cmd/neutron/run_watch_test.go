@@ -185,6 +185,117 @@ func TestWatchCLIUploadsChangeAndUpdatesStatus(t *testing.T) {
 	if !strings.Contains(got, "state: stopped") || !strings.Contains(got, "1 uploaded") {
 		t.Fatalf("unexpected stopped status:\n%s", got)
 	}
+
+	// Verify watch uploaded a state snapshot containing live.txt that
+	// "neutron restore --state" can recover into a clean state directory.
+	sess, err := fx.prof.ReadSession(t.Context())
+	if err != nil {
+		t.Fatalf("ReadSession: %v", err)
+	}
+
+	freshEnv := map[string]string{
+		"XDG_STATE_HOME":  t.TempDir(),
+		"XDG_CONFIG_HOME": fx.env["XDG_CONFIG_HOME"],
+	}
+	freshProf, err := profile.New(fx.prof.Name, func(k string) string { return freshEnv[k] })
+	if err != nil {
+		t.Fatalf("profile.New(fresh): %v", err)
+	}
+
+	if err = freshProf.WriteSession(t.Context(), sess); err != nil {
+		t.Fatalf("WriteSession(fresh): %v", err)
+	}
+
+	fx.env = freshEnv
+	_, restoreCode, restoreErr := fx.run(
+		t.Context(),
+		"restore",
+		"--state",
+		"--profile", fx.prof.Name,
+		"--api-url", fx.srv.URL(),
+	)
+	if restoreErr != nil || restoreCode != 0 {
+		t.Fatalf("restore --state after watch = (%v, code %d), want (nil, 0)", restoreErr, restoreCode)
+	}
+
+	getOut, getCode, getErr := fx.run(t.Context(), "manifest", "get", "--profile", fx.prof.Name, "live.txt")
+	if getErr != nil || getCode != 0 || !strings.Contains(getOut, "synced") {
+		t.Fatalf("manifest get live.txt = (%q, code %d, err %v), want synced record", getOut, getCode, getErr)
+	}
+}
+
+// TestWatchAutoExcludesStateDirInsideSource verifies "neutron watch" works
+// when --source contains $XDG_STATE_HOME/neutron (such as --source ~) and
+// never uploads files under the state root.
+func TestWatchAutoExcludesStateDirInsideSource(t *testing.T) {
+
+	t.Parallel()
+
+	fx := newSyncCLIFixture(t)
+	homeDir := t.TempDir()
+	xdgState := filepath.Join(homeDir, ".local", "state")
+	fx.env["HOME"] = homeDir
+	fx.env["XDG_STATE_HOME"] = xdgState
+
+	sess, err := fx.prof.ReadSession(t.Context())
+	if err != nil {
+		t.Fatalf("ReadSession: %v", err)
+	}
+
+	homeProf, err := profile.New("home", func(k string) string { return fx.env[k] })
+	if err != nil {
+		t.Fatalf("profile.New(home): %v", err)
+	}
+
+	if err = homeProf.WriteSession(t.Context(), sess); err != nil {
+		t.Fatalf("WriteSession(home): %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+
+	done := make(chan error, 1)
+	go func() {
+		_, _, runErr := fx.run(
+			ctx,
+			"watch",
+			"--profile", "home",
+			"--source", homeDir,
+			"--dest", "/my-files/watch-home",
+			"--quiet-period", "100ms",
+			"--max-delay", "1s",
+			"--remote-poll", "30s",
+			"--reconcile-every", "1h",
+			"--api-url", fx.srv.URL(),
+		)
+		done <- runErr
+	}()
+
+	waitForStatusCondition(t, homeProf.StateDir, "home watch running", cancel, func(st watch.Status) bool {
+		return st.State == watch.StateRunning
+	})
+
+	if err = os.WriteFile(filepath.Join(homeDir, "note.txt"), []byte("hello"), 0o600); err != nil {
+		t.Fatalf("WriteFile(note.txt): %v", err)
+	}
+
+	waitForStatusCondition(t, homeProf.StateDir, "home watch upload", cancel, func(st watch.Status) bool {
+		return st.Uploads >= 1
+	})
+
+	cancel()
+	if err = <-done; err != nil {
+		t.Fatalf("home watch stopped with error: %v", err)
+	}
+
+	dumpOut, dumpCode, dumpErr := fx.run(t.Context(), "manifest", "dump", "--profile", "home")
+	if dumpErr != nil || dumpCode != 0 {
+		t.Fatalf("manifest dump = (%v, code %d), want (nil, 0)", dumpErr, dumpCode)
+	}
+
+	if strings.Contains(dumpOut, "session.json") || strings.Contains(dumpOut, ".local/state/neutron") {
+		t.Fatalf("state files leaked into watch manifest:\n%s", dumpOut)
+	}
 }
 
 // waitForStatusCondition polls status.json until cond returns true.

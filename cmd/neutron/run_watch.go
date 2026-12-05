@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -16,6 +17,14 @@ import (
 	"github.com/jonreyna/neutron/internal/profile"
 	"github.com/jonreyna/neutron/internal/store"
 	"github.com/jonreyna/neutron/internal/watch"
+)
+
+const (
+	// watchShutdownSnapshotTimeout bounds the final state snapshot upload on
+	// clean watch shutdown so systemd stop finishes promptly.
+	watchShutdownSnapshotTimeout = 5 * time.Second
+	// watchLogKeyError is the slog attribute key for watch error details.
+	watchLogKeyError = "error"
 )
 
 // errInvalidWatchFlag reports an invalid or out-of-range flag on
@@ -45,7 +54,7 @@ func runWatch(ctx context.Context, args []string, proc *process) error {
 		return errorUsage(valErr)
 	}
 
-	excludes, err := loadWatchExcludePatterns(&opts.sync)
+	excludes, err := loadWatchExcludePatterns(&opts.sync, prof.StateDir)
 	if err != nil {
 		return errorUsage(err)
 	}
@@ -196,11 +205,17 @@ func validateWatchOptions(opts *watchOptions, stateDir string) error {
 	return nil
 }
 
-// loadWatchExcludePatterns collects user excludes from --exclude-from and
-// --exclude (watch.New always adds default editor and state excludes).
-func loadWatchExcludePatterns(opts *syncOptions) ([]string, error) {
+// loadWatchExcludePatterns collects an automatic state-dir exclusion (when
+// neutron's state sits inside --source) plus user excludes from --exclude-from
+// and --exclude (watch.New always adds default editor and remote state
+// excludes).
+func loadWatchExcludePatterns(opts *syncOptions, stateDir string) ([]string, error) {
 
 	var patterns []string
+	if statePat := stateDirExcludePattern(opts.source, stateDir); statePat != "" {
+		patterns = append(patterns, statePat)
+	}
+
 	if opts.excludeFrom != "" {
 		filePats, err := filter.ParseExcludeFile(opts.excludeFrom)
 		if err != nil {
@@ -262,7 +277,31 @@ func executeWatchRun(
 		return fmt.Errorf("close manifest store: %w", closeErr)
 	}
 
+	uploadWatchShutdownSnapshot(ctx, prof, clients, proc.diagnosticLogger())
+
 	return nil
+}
+
+// uploadWatchShutdownSnapshot uploads a final state snapshot after watch
+// exits cleanly, using a short detached timeout so a network outage does
+// not fail shutdown.
+func uploadWatchShutdownSnapshot(
+	ctx context.Context,
+	prof profile.Profile,
+	clients *syncClients,
+	logger *slog.Logger,
+) {
+
+	snapCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), watchShutdownSnapshotTimeout)
+	defer cancel()
+
+	if err := uploadStateSnapshot(snapCtx, prof, clients.nodes, clients.uploader); err != nil {
+		logger.WarnContext(
+			snapCtx,
+			"failed to upload state snapshot on watch stop",
+			slog.String(watchLogKeyError, err.Error()),
+		)
+	}
 }
 
 // buildWatchAccountClient constructs the paced account client for watch mode.
@@ -333,6 +372,9 @@ func runWatchDaemon(
 		RemotePoll:     opts.remotePoll,
 		ReconcileEvery: opts.reconcileEvery,
 		Logger:         proc.diagnosticLogger(),
+		OnReconcile: func(reconcileCtx context.Context) error {
+			return uploadStateSnapshot(reconcileCtx, prof, clients.nodes, clients.uploader)
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("create watch daemon: %w", err)
