@@ -8,7 +8,7 @@
 //	neutron help
 //
 // The commands are login, probe, sync, watch, status, restore, verify,
-// repair and manifest. help, -h, -help and --help print the usage.
+// repair, manifest and version. help, -h, -help and --help print the usage.
 //
 // login signs in to Proton and writes the profile's session file:
 //
@@ -89,7 +89,9 @@
 // verify downloads synced files again and checks their SHA-1 (a sample,
 // --all, or only one --writer). repair rewrites files uploaded by a writer
 // with a known bug (--writer or --bug, with --dry-run to list them). manifest
-// inspects the local store: get, ls, dump, stats, check and writers.
+// inspects the local store: get, ls, dump, stats, check and writers. version
+// prints the build version, x-pm-appversion header, crypto writer format, and
+// Go toolchain.
 //
 // --api-url points the network commands at another API, such as the fake
 // server in internal/drive/drivetest. Every command prints its flags with

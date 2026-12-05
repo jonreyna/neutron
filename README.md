@@ -135,7 +135,10 @@ Get it back:
 build/bin/neutron restore --from /my-files/home --to ~/restore
 ```
 
-`contrib/systemd/neutron-watch@.service` runs `watch` as a user service.
+`contrib/systemd/neutron-watch@.service` runs `watch` as a user service, and
+`contrib/systemd/neutron-spotcheck@.{service,timer}` runs the monthly
+official-CLI spot check (`TestSpotCheck`) for a profile. `neutron version`
+prints the build version, `x-pm-appversion` header, and crypto writer format.
 `neutron help` lists every command, and `neutron <command> -h` its flags.
 
 ## Setup
@@ -254,3 +257,7 @@ CI.
 | `internal/` | Everything the command uses (OpenPGP subset, SRP, bcrypt, store, Drive client, sync tool, D-Bus and keyring clients) |
 | `testdata/vectors/` | Crypto test vectors, all stored as text |
 | `build/` | Build output (ignored) |
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

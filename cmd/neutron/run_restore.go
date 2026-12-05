@@ -127,7 +127,13 @@ func executeRestore(ctx context.Context, prof profile.Profile, opts *restoreOpti
 		return executeRestoreState(ctx, prof, opts, proc)
 	}
 
-	nodesStore, downloader, err := openRestoreClients(ctx, prof, opts.apiURL, proc.transport)
+	nodesStore, downloader, err := openRestoreClients(
+		ctx,
+		prof,
+		opts.apiURL,
+		opts.concurrencyFiles,
+		proc.transport,
+	)
 	if err != nil {
 		return err
 	}
@@ -166,7 +172,13 @@ func executeRestoreState(
 		return fmt.Errorf("acquire profile lock: %w", err)
 	}
 
-	nodesStore, downloader, openErr := openRestoreClients(ctx, prof, opts.apiURL, proc.transport)
+	nodesStore, downloader, openErr := openRestoreClients(
+		ctx,
+		prof,
+		opts.apiURL,
+		opts.concurrencyFiles,
+		proc.transport,
+	)
 	if openErr != nil {
 		return errors.Join(openErr, lock.Release())
 	}
@@ -189,11 +201,12 @@ func executeRestoreState(
 }
 
 // openRestoreClients unlocks the profile session and constructs nodes.Store
-// and download.Client.
+// and download.Client with a pace gate sized for fileWorkers.
 func openRestoreClients(
 	ctx context.Context,
 	prof profile.Profile,
 	apiURL string,
+	fileWorkers int,
 	transport http.RoundTripper,
 ) (*nodes.Store, *download.Client, error) {
 
@@ -204,7 +217,13 @@ func openRestoreClients(
 
 	defer account.ClearSession(&sess)
 
-	gate := pace.NewGate(nil)
+	apiMax := max(fileWorkers, pace.DefaultAPIMax)
+	storageInitial := max(fileWorkers, pace.DefaultStorageInitial)
+	storageMax := max(storageInitial, pace.DefaultStorageMax)
+	gate := pace.NewGate(&pace.Config{
+		API:     pace.DomainConfig{Initial: fileWorkers, Max: apiMax},
+		Storage: pace.DomainConfig{Initial: storageInitial, Max: storageMax},
+	})
 	httpClient := &http.Client{
 		Transport: transport,
 		Timeout:   syncHTTPTimeout,

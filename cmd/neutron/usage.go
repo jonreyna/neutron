@@ -20,6 +20,7 @@ Commands:
   verify     re-download files and check their SHA-1
   repair     rewrite files from known-bad writers
   manifest   inspect the local manifest store
+  version    show build, app-version, and crypto format info
   help       show this help
 
 Run neutron <command> -h for a command's flags.

@@ -57,15 +57,12 @@ func TestSpotCheck(t *testing.T) {
 		t.Skip("set NEUTRON_SPOTCHECK_PROFILE to run the read-only official CLI spot check")
 	}
 
-	destRoot := strings.TrimSpace(os.Getenv("NEUTRON_SPOTCHECK_DEST"))
-	if destRoot == "" {
-		t.Skip("set NEUTRON_SPOTCHECK_DEST (e.g. /my-files/backup) for the official CLI spot check")
-	}
-
 	prof, err := profile.New(profName, os.Getenv)
 	if err != nil {
 		t.Fatalf("profile.New(%q): %v", profName, err)
 	}
+
+	destRoot := resolveSpotCheckDest(t, prof)
 
 	st, err := store.Open(prof.StateDir)
 	if err != nil {
@@ -78,6 +75,30 @@ func TestSpotCheck(t *testing.T) {
 	})
 
 	runSpotCheckAgainstCLI(t.Context(), t, st, destRoot)
+}
+
+// resolveSpotCheckDest reads NEUTRON_SPOTCHECK_DEST, falling back to the
+// profile's configured dest in $XDG_CONFIG_HOME/neutron/profiles/<name>.json.
+func resolveSpotCheckDest(t *testing.T, prof profile.Profile) string {
+
+	t.Helper()
+
+	if dest := strings.TrimSpace(os.Getenv("NEUTRON_SPOTCHECK_DEST")); dest != "" {
+		return dest
+	}
+
+	cfg, found, err := prof.ReadConfig(os.Getenv)
+	if err != nil {
+		t.Fatalf("ReadConfig(%q): %v", prof.Name, err)
+	}
+
+	if found && strings.TrimSpace(cfg.Dest) != "" {
+		return strings.TrimSpace(cfg.Dest)
+	}
+
+	t.Skip("set NEUTRON_SPOTCHECK_DEST or configure dest in the profile JSON for the official CLI spot check")
+
+	return ""
 }
 
 // runSpotCheckAgainstCLI samples synced records spread across writer IDs and

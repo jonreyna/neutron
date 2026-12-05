@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly official-CLI spot check for neutron (%i)
+
+[Timer]
+OnCalendar=monthly
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

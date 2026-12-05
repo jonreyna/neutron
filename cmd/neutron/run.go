@@ -63,6 +63,8 @@ func dispatchCommand(ctx context.Context, name string, args []string, proc *proc
 		return runManifest(args, proc)
 	case "status":
 		return runStatus(args, proc)
+	case "version":
+		return runVersion(args, proc)
 	case "debug":
 		return runDebug(ctx, args, proc.stdout, proc.stderr)
 	default:
