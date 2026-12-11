@@ -96,8 +96,9 @@ func buildXAttrCommon(x *XAttr) (*xattrCommon, error) {
 }
 
 // DecodeXAttr parses Proton's XAttr JSON into [XAttr]. Missing optional
-// fields (such as ModificationTime in rclone#10467-style data) are accepted
-// cleanly.
+// fields (such as ModificationTime in rclone#10467-style data) and legacy
+// zero BlockSizes entries (such as [0] on empty files or [4194304, 0] on
+// exact block-size multiples) are accepted cleanly.
 func DecodeXAttr(raw []byte) (XAttr, error) {
 
 	var doc xattrDocument
@@ -136,7 +137,7 @@ func parseXAttrCommon(c *xattrCommon) (XAttr, error) {
 	}
 
 	if c.BlockSizes != nil {
-		sizes, err := validateBlockSizes(*c.BlockSizes)
+		sizes, err := decodeBlockSizes(*c.BlockSizes)
 		if err != nil {
 			return XAttr{}, err
 		}
@@ -146,6 +147,27 @@ func parseXAttrCommon(c *xattrCommon) (XAttr, error) {
 
 	if c.Digests != nil && c.Digests.SHA1 != "" {
 		out.SHA1 = strings.ToLower(strings.TrimSpace(c.Digests.SHA1))
+	}
+
+	return out, nil
+}
+
+// decodeBlockSizes validates decoded XAttr BlockSizes, rejecting negative
+// entries and dropping zero entries written by older Proton Drive clients
+// for empty files ([0]) and exact block-size multiples ([4194304, 0]).
+func decodeBlockSizes(sizes []int64) ([]int64, error) {
+
+	out := make([]int64, 0, len(sizes))
+	for _, blockSize := range sizes {
+		if blockSize < 0 {
+			return nil, fmt.Errorf("%w: negative block size %d", ErrMalformedXAttr, blockSize)
+		}
+
+		if blockSize == 0 {
+			continue
+		}
+
+		out = append(out, blockSize)
 	}
 
 	return out, nil

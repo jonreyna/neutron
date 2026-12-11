@@ -326,7 +326,7 @@ func (r *restorer) checkExistingTarget(destPath string, attrs *download.Attribut
 		return false, fmt.Errorf("stat %s: %w", destPath, err)
 	}
 
-	if info.Mode().IsRegular() && localMatchesAttributes(destPath, info.Size(), attrs) {
+	if info.Mode().IsRegular() && localMatchesAttributes(destPath, info, attrs) {
 		return true, nil
 	}
 
@@ -441,15 +441,18 @@ func removeBestEffort(p string) {
 }
 
 // localMatchesAttributes reports whether the local regular file at p matches
-// attrs's expected size and SHA-1 digest.
-func localMatchesAttributes(p string, localSize int64, attrs *download.Attributes) bool {
+// attrs's expected size and SHA-1 digest, or exact size and millisecond
+// modification time when legacy remote XAttr carries no SHA-1 digest.
+func localMatchesAttributes(p string, info fs.FileInfo, attrs *download.Attributes) bool {
 
-	if attrs.SHA1 == "" {
+	if attrs.HasSize && info.Size() != attrs.Size {
 		return false
 	}
 
-	if attrs.HasSize && localSize != attrs.Size {
-		return false
+	if attrs.SHA1 == "" {
+		return attrs.HasSize &&
+			!attrs.ModTime.IsZero() &&
+			info.ModTime().UTC().Truncate(time.Millisecond).Equal(attrs.ModTime.UTC().Truncate(time.Millisecond))
 	}
 
 	got, err := fileSHA1Hex(p)
