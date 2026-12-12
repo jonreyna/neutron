@@ -27,8 +27,9 @@ defaults:
     # otherwise use sh, where a failing command piped into tee passes.
     shell: bash
 
-env:
-  GOTOOLCHAIN: local
+# Do not set GOTOOLCHAIN=local at workflow level: actions/setup-go treats an
+# existing GOTOOLCHAIN=local as a signal to ignore go.mod's toolchain directive,
+# and setup-go exports GOTOOLCHAIN=local itself after selecting the toolchain.
 
 jobs:
   check:
