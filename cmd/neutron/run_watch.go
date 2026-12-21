@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/jonreyna/neutron/internal/drive/account"
+	"github.com/jonreyna/neutron/internal/drive/api"
 	"github.com/jonreyna/neutron/internal/filter"
 	"github.com/jonreyna/neutron/internal/pace"
 	"github.com/jonreyna/neutron/internal/pipeline"
@@ -23,6 +26,22 @@ const (
 	// watchShutdownSnapshotTimeout bounds the final state snapshot upload on
 	// clean watch shutdown so systemd stop finishes promptly.
 	watchShutdownSnapshotTimeout = 5 * time.Second
+	// watchStartupBaseBackoff is the initial wait before retrying watch
+	// startup after a transient network, DNS, or server error.
+	watchStartupBaseBackoff = 2 * time.Second
+	// watchStartupMaxBackoff caps exponential backoff between watch startup
+	// retry attempts.
+	watchStartupMaxBackoff = 30 * time.Second
+	// watchStartupBackoffFactor doubles the startup retry delay after each
+	// transient failure.
+	watchStartupBackoffFactor = 2
+	// watchStartupDisableJitter disables pace jitter in tests that override
+	// watchStartupBackoff.
+	watchStartupDisableJitter = -1
+	// watchLogKeyAttempt is the slog attribute key for startup retry counts.
+	watchLogKeyAttempt = "attempt"
+	// watchLogKeyBackoff is the slog attribute key for startup retry delays.
+	watchLogKeyBackoff = "backoff"
 	// watchLogKeyError is the slog attribute key for watch error details.
 	watchLogKeyError = "error"
 )
@@ -257,8 +276,13 @@ func executeWatchRun(
 		return err
 	}
 
-	clients, err := buildSyncClients(ctx, acct, clientUID, proc.diagnosticLogger())
+	logger := proc.diagnosticLogger()
+	clients, err := buildWatchSyncClients(ctx, acct, clientUID, proc, logger)
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return nil
+		}
+
 		return err
 	}
 
@@ -277,9 +301,135 @@ func executeWatchRun(
 		return fmt.Errorf("close manifest store: %w", closeErr)
 	}
 
-	uploadWatchShutdownSnapshot(ctx, prof, clients, proc.diagnosticLogger())
+	uploadWatchShutdownSnapshot(ctx, prof, clients, logger)
 
 	return nil
+}
+
+// buildWatchSyncClients unlocks account keys and wires the Drive clients for
+// watch mode, retrying transient startup network or server errors with
+// capped exponential backoff until ctx is canceled.
+func buildWatchSyncClients(
+	ctx context.Context,
+	acct *account.Client,
+	clientUID string,
+	proc *process,
+	logger *slog.Logger,
+) (*syncClients, error) {
+
+	baseBackoff := watchStartupBaseBackoff
+	maxBackoff := watchStartupMaxBackoff
+	if proc != nil && proc.watchStartupBackoff > 0 {
+		baseBackoff = proc.watchStartupBackoff
+		maxBackoff = max(baseBackoff, proc.watchStartupBackoff*watchStartupBackoffFactor)
+	}
+
+	return retryWatchStartup(
+		ctx,
+		baseBackoff,
+		maxBackoff,
+		logger,
+		func(callCtx context.Context) (*syncClients, error) {
+			return buildSyncClients(callCtx, acct, clientUID, logger)
+		},
+	)
+}
+
+// retryWatchStartup repeats build with capped exponential backoff while it
+// returns a transient startup error and ctx stays active.
+func retryWatchStartup(
+	ctx context.Context,
+	baseBackoff time.Duration,
+	maxBackoff time.Duration,
+	logger *slog.Logger,
+	build func(context.Context) (*syncClients, error),
+) (*syncClients, error) {
+
+	delay := baseBackoff
+	attempt := 0
+
+	for {
+		clients, err := build(ctx)
+		if err == nil {
+			return clients, nil
+		}
+
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("watch startup canceled: %w", ctx.Err())
+		}
+
+		if !isTransientWatchStartupError(ctx, err) {
+			return nil, err
+		}
+
+		attempt++
+		logger.WarnContext(
+			ctx,
+			"deferred watch startup after transient error",
+			slog.Int(watchLogKeyAttempt, attempt),
+			slog.Duration(watchLogKeyBackoff, delay),
+			slog.String(watchLogKeyError, err.Error()),
+		)
+
+		if err := waitWatchRetry(ctx, delay); err != nil {
+			return nil, err
+		}
+
+		delay = min(delay*watchStartupBackoffFactor, maxBackoff)
+	}
+}
+
+// waitWatchRetry sleeps for delay or returns early when ctx is canceled.
+func waitWatchRetry(ctx context.Context, delay time.Duration) error {
+
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return fmt.Errorf("watch startup canceled: %w", ctx.Err())
+	case <-timer.C:
+		return nil
+	}
+}
+
+// isTransientWatchStartupError reports whether err is a transient network,
+// DNS, timeout, rate-limit, or 5xx error worth retrying during watch
+// startup.
+func isTransientWatchStartupError(ctx context.Context, err error) bool {
+
+	if err == nil || ctx.Err() != nil || exitCodeOf(err) != exitFailed {
+		return false
+	}
+
+	if apiErr, ok := errors.AsType[*api.Error](err); ok {
+		return apiErr.Status == http.StatusTooManyRequests || apiErr.Status >= http.StatusInternalServerError
+	}
+
+	return isTransientTransportError(err)
+}
+
+// isTransientTransportError reports whether err wraps a transient network,
+// DNS, timeout, or truncated-stream transport error.
+func isTransientTransportError(err error) bool {
+
+	if _, ok := errors.AsType[*net.DNSError](err); ok {
+		return true
+	}
+
+	if _, ok := errors.AsType[*net.OpError](err); ok {
+		return true
+	}
+
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
+
+	if urlErr, ok := errors.AsType[*url.Error](err); ok {
+		return urlErr.Timeout()
+	}
+
+	return false
 }
 
 // uploadWatchShutdownSnapshot uploads a final state snapshot after watch
@@ -314,10 +464,17 @@ func buildWatchAccountClient(
 
 	apiMax := max(opts.concurrencyFiles, pace.DefaultAPIMax)
 	storageMax := max(opts.concurrencyBlocks, pace.DefaultStorageMax)
-	gate := pace.NewGate(&pace.Config{
+	gateCfg := &pace.Config{
 		API:     pace.DomainConfig{Initial: opts.concurrencyFiles, Max: apiMax},
 		Storage: pace.DomainConfig{Initial: opts.concurrencyBlocks, Max: storageMax},
-	})
+	}
+	if proc != nil && proc.watchStartupBackoff > 0 {
+		gateCfg.BaseBackoff = proc.watchStartupBackoff
+		gateCfg.MaxBackoff = proc.watchStartupBackoff
+		gateCfg.MaxJitter = watchStartupDisableJitter
+	}
+
+	gate := pace.NewGate(gateCfg)
 
 	httpClient := &http.Client{Timeout: syncHTTPTimeout, Transport: proc.transport}
 	apiCfg := newAPIConfig(opts.apiURL, httpClient)
