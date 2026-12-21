@@ -68,10 +68,12 @@
 //	neutron watch --source DIR --dest /my-files/DIR [--profile NAME] [flags]
 //
 // A rename or move inside DIR moves the Drive node without uploading it
-// again. Each reconcile and a clean stop upload a snapshot of the manifest
-// store to Drive. Warnings go to stderr, which the systemd unit in
-// contrib/systemd sends to the journal. status prints what a running watch
-// is doing:
+// again. Transient network, DNS, and server errors during startup are
+// retried with capped backoff until the command is canceled, while
+// authentication, CAPTCHA, quota, and lock errors exit immediately. Each
+// reconcile and a clean stop upload a snapshot of the manifest store to
+// Drive. Warnings go to stderr, which the systemd unit in contrib/systemd
+// sends to the journal. status prints what a running watch is doing:
 //
 //	neutron status [--profile NAME]
 //

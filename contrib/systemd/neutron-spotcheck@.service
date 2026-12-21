@@ -1,7 +1,7 @@
 [Unit]
 Description=Official-CLI spot check for neutron (%i)
-After=network-online.target
-Wants=network-online.target
+# systemd --user does not provide network-online.target; the monthly timer uses
+# RandomizedDelaySec=1h so missed runs after boot do not race Wi-Fi startup.
 
 [Service]
 Type=oneshot

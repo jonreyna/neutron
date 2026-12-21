@@ -1,7 +1,7 @@
 [Unit]
 Description=neutron watch (%i)
-After=network-online.target
-Wants=network-online.target
+# systemd --user does not provide network-online.target; neutron watch retries
+# transient startup network and DNS errors with backoff until stopped.
 
 [Service]
 Type=simple

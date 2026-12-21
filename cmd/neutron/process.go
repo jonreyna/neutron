@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/jonreyna/neutron/internal/drive/cryptomodel"
 )
@@ -27,6 +28,9 @@ type process struct {
 	transport http.RoundTripper
 	// quirks optionally overrides [cryptomodel.KnownQuirks] for tests.
 	quirks []cryptomodel.Quirk
+	// watchStartupBackoff optionally overrides the initial watch startup retry
+	// delay for tests. Zero uses [watchStartupBaseBackoff].
+	watchStartupBackoff time.Duration
 }
 
 // diagnosticLogger returns the logger for warnings and other diagnostics
